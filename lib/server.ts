@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Pool } from "pg";
+import type { Lodging, Travel } from "./trip";
 import { DEFAULTS, type Data, type Settings } from "./validate";
 
 function env(name: string, min = 1) {
@@ -49,6 +50,10 @@ async function init(pool: Pool) {
         status text not null default 'attesa' check (status in ('attesa','si','no')),
         data_enc text, roommate_id uuid references players(id) on delete set null,
         submitted_at timestamptz, created_at timestamptz not null default now());
+      alter table players add column if not exists travel text;
+      alter table players add column if not exists lodging text;
+      alter table players add column if not exists quote text;
+      alter table players add column if not exists chosen_at timestamptz;
       create table if not exists attempts (key text not null, at timestamptz not null default now());
       create index if not exists attempts_key on attempts (key, at);`);
     await c.query("commit");
@@ -64,10 +69,12 @@ export async function q<T = Record<string, unknown>>(text: string, values: unkno
 export type Player = {
   id: string; name: string; phone: string; team: string; token: string; status: "attesa" | "si" | "no";
   data: Data | null; roommate_id: string | null; submitted_at: Date | null;
+  travel: Travel | null; lodging: Lodging | null; quote: string | null; chosen_at: Date | null;
 };
 type Row = Omit<Player, "phone" | "token" | "data"> & { phone_enc: string | null; token_enc: string; data_enc: string | null };
 const toPlayer = (r: Row): Player => ({
   id: r.id, name: r.name, team: r.team, status: r.status, roommate_id: r.roommate_id, submitted_at: r.submitted_at,
+  travel: r.travel, lodging: r.lodging, quote: r.quote, chosen_at: r.chosen_at,
   phone: r.phone_enc ? decrypt(r.phone_enc) : "", token: decrypt(r.token_enc),
   data: r.data_enc ? JSON.parse(decrypt(r.data_enc)) : null,
 });
@@ -78,7 +85,8 @@ export const playerByToken = async (t: string) => {
 };
 export async function getSettings(): Promise<Settings> {
   const [r] = await q<{ data: Partial<Settings> }>("select data from settings where id = 1");
-  return { ...DEFAULTS, ...r?.data };
+  const s = { ...DEFAULTS, ...r?.data };
+  return { ...s, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end };
 }
 
 /* ---------- limite tentativi ---------- */

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { playerByToken, getSettings, q } from "@/lib/server";
 import { DOCS, itDate, today } from "@/lib/validate";
+import { LODGING, TRAVEL, choiceState, euro, total } from "@/lib/trip";
 import { Pass } from "@/app/pass";
+import { Program } from "@/app/trip";
 import { PlayerFlow } from "./form";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +23,9 @@ export default async function Page({ params }: P) {
   const d = p.data;
   const summary = d && {
     team: p.team,
+    travel: p.travel ? TRAVEL[p.travel] : "da scegliere",
+    lodging: p.lodging ? (p.lodging === "ostello" && s.hostelName) || LODGING[p.lodging] : "da scegliere",
+    cost: p.travel && p.lodging ? euro(total(s.costs, p.travel, p.lodging)) : "—",
     roommate: mates.find((m) => m.id === p.roommate_id)?.name ?? "Nessuna preferenza",
     doc: `${DOCS[d.docType]} ${mask(d.docNumber)}`,
     expiry: itDate(d.docExpiry),
@@ -36,7 +41,8 @@ export default async function Page({ params }: P) {
           {s.deadline < today() ? `Il termine era il ${itDate(s.deadline)}: compila subito.` : `Rispondi entro il ${itDate(s.deadline)}.`}
         </p>
       )}
-      <PlayerFlow token={token} settings={s} name={p.name} team={p.team} status={p.status} mates={mates} summary={summary} />
+      <details className="card" open={p.status === "attesa" || (p.status === "si" && choiceState(p, s.costs) !== "ok")}><summary className="h2">Programma del viaggio</summary><Program /></details>
+      <PlayerFlow choice={{ travel: p.travel, lodging: p.lodging, quote: p.quote }} choiceState={choiceState(p, s.costs)} token={token} settings={s} name={p.name} team={p.team} status={p.status} mates={mates} summary={summary} />
     </main>
   );
 }

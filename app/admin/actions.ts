@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isDate } from "@/lib/cf";
+import { COSTS, parseEuro } from "@/lib/trip";
 import { checkPassword, clearAttempts, clientKey, closeSession, encrypt, newToken, openSession, q, requireAdmin, tooMany } from "@/lib/server";
 
 const txt = (f: FormData, k: string, n = 120) => String(f.get(k) ?? "").trim().slice(0, n);
@@ -20,7 +21,14 @@ export async function logout() { await closeSession(); redirect("/admin"); }
 export async function saveSettings(_: Msg, f: FormData): Promise<Msg> {
   await requireAdmin();
   const date = (k: string) => (isDate(txt(f, k)) ? txt(f, k) : "");
-  const data = { title: txt(f, "title") || "Trasferta Tallinn", organizer: txt(f, "organizer"), start: date("start"), end: date("end"), deadline: date("deadline"),
+  const costs = { ...COSTS };
+  for (const k of ["out", "bus", "back", "hotel", "hostel"] as const) {
+    const v = txt(f, k), n = parseEuro(v);
+    if (n !== null) costs[k] = n;
+    else if (k === "hostel" && !v) costs.hostel = null;
+    else return { error: `Costo non valido: «${v}». Scrivilo così: 62,29` };
+  }
+  const data = { costs, hostelName: txt(f, "hostelName"), hostelNote: txt(f, "hostelNote"), title: txt(f, "title") || "Trasferta Tallinn", organizer: txt(f, "organizer"), start: date("start"), end: date("end"), deadline: date("deadline"),
     teams: [...new Set(txt(f, "teams", 3000).split("\n").map((t) => t.trim().slice(0, 80)).filter(Boolean))] };
   if (data.start && data.end && data.end < data.start) return { error: "Il ritorno è prima dell'andata" };
   await q("insert into settings (id,data) values (1,$1) on conflict (id) do update set data=excluded.data", [data]);
@@ -49,7 +57,7 @@ export async function addPlayers(_: Msg, f: FormData): Promise<Msg> {
 export async function resetPlayer(id: string) {
   await requireAdmin();
   const t = newToken();
-  await q("update players set status='attesa', data_enc=null, roommate_id=null, submitted_at=null, token_hash=$2, token_enc=$3 where id=$1", [id, t.token_hash, t.token_enc]);
+  await q("update players set status='attesa', data_enc=null, roommate_id=null, travel=null, lodging=null, quote=null, chosen_at=null, submitted_at=null, token_hash=$2, token_enc=$3 where id=$1", [id, t.token_hash, t.token_enc]);
   redirect("/admin");
 }
 export async function deletePlayer(id: string) {

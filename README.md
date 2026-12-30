@@ -9,6 +9,8 @@ Web app per raccogliere presenze, squadra, compagno di stanza e dati di viaggio.
 4. Aggiungi le variabili `ADMIN_PASSWORD` (almeno 12 caratteri) e `APP_SECRET` (almeno 32 caratteri casuali, `openssl rand -hex 32`), poi ripubblica. Conserva `APP_SECRET`: senza, i dati salvati non si leggono più.
 5. Apri `/admin`: compila le impostazioni, incolla l'elenco dei giocatori e manda i link da WhatsApp.
 
+Il programma del viaggio si modifica in `lib/trip.ts`; costi e ostello dal pannello.
+
 Le tabelle si creano da sole al primo accesso.
 
 ## Sul computer

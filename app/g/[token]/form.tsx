@@ -3,10 +3,12 @@ import { useRef, useState, useTransition, type FormEvent, type ReactNode } from 
 import { useRouter } from "next/navigation";
 import { parseCF } from "@/lib/cf";
 import { DOCS, isMinor, today, type Data, type Errors, type Settings } from "@/lib/validate";
-import { submit, unlock } from "../actions";
+import type { Choice } from "@/lib/trip";
+import { Choices } from "@/app/trip";
+import { choose, submit, unlock } from "../actions";
 
-type Summary = { team: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
-type Props = { token: string; settings: Settings; name: string; team: string; status: "attesa" | "si" | "no"; mates: { id: string; name: string }[]; summary: Summary | null };
+type Summary = { team: string; travel: string; lodging: string; cost: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
+type Props = { token: string; settings: Settings; name: string; team: string; status: "attesa" | "si" | "no"; mates: { id: string; name: string }[]; summary: Summary | null; choice: Choice; choiceState: "manca" | "cambiata" | "ok" };
 const OFFLINE = "Invio non riuscito. Controlla la connessione e riprova: i dati scritti sono ancora qui.";
 
 export function PlayerFlow(p: Props) {
@@ -24,11 +26,15 @@ export function PlayerFlow(p: Props) {
 
   const s = p.summary;
   return (<>
+    {p.choiceState !== "ok" && <ChoiceForm {...p} onDone={() => { router.refresh(); window.scrollTo(0, 0); }} />}
     <section className="card">
-      <h2>Tutto ricevuto</h2>
+      <h2>{p.choiceState === "ok" ? "Tutto ricevuto" : "I dati che ci hai già inviato"}</h2>
       {s.expiring && <p className="note bad">Le date sono cambiate: il tuo documento scade prima del rientro e va rinnovato.</p>}
       <dl className="rows">
         <div><dt>Squadra</dt><dd>{s.team}</dd></div>
+        <div><dt>Viaggio</dt><dd>{s.travel}</dd></div>
+        <div><dt>Alloggio</dt><dd>{s.lodging}</dd></div>
+        <div><dt>Costo indicativo</dt><dd>{s.cost}</dd></div>
         <div><dt>In camera con</dt><dd>{s.roommate}</dd></div>
         <div><dt>Documento</dt><dd>{s.doc}</dd></div>
         <div><dt>Scadenza</dt><dd>{s.expiry}</dd></div>
@@ -55,6 +61,26 @@ export function PlayerFlow(p: Props) {
   </>);
 }
 
+function ChoiceForm({ token, settings, choice, choiceState, onDone }: Props & { onDone: () => void }) {
+  const [errors, setErrors] = useState<Errors>({});
+  const [busy, start] = useTransition();
+  return (
+    <form noValidate onSubmit={(e) => {
+      e.preventDefault();
+      const fd = new FormData(e.currentTarget);
+      start(async () => {
+        try { const r = await choose(token, fd); if (r.ok) onDone(); else setErrors(r.errors ?? {}); }
+        catch { setErrors({ form: OFFLINE }); }
+      });
+    }}>
+      <p className="note bad">{choiceState === "cambiata" ? "I costi sono cambiati da quando hai confermato: controlla e riconferma." : "Manca solo questo: guarda il programma, poi scegli viaggio e alloggio."}</p>
+      <Choices s={settings} initial={choice} errors={errors} />
+      {errors.form && <p className="msg" role="alert">{errors.form}</p>}
+      <button className="big" style={{ marginBottom: 14 }} disabled={busy}>{busy ? "Invio…" : "Conferma viaggio e alloggio"}</button>
+    </form>
+  );
+}
+
 function Field({ name, label, error, hint, children }: { name: string; label: string; error?: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className={error ? "field err" : "field"} data-field={name}>
@@ -65,7 +91,7 @@ function Field({ name, label, error, hint, children }: { name: string; label: st
   );
 }
 
-function Form({ token, settings: s, name, mates, edit, onDone }: Props & { edit: { code: string; data?: Data; team: string; roommate: string }; onDone: () => void }) {
+function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props & { edit: { code: string; data?: Data; team: string; roommate: string }; onDone: () => void }) {
   const d = edit.data;
   const ref = useRef<HTMLFormElement>(null);
   const [going, setGoing] = useState(d ? "si" : "");
@@ -105,6 +131,7 @@ function Form({ token, settings: s, name, mates, edit, onDone }: Props & { edit:
       </fieldset>
 
       {going === "si" && <>
+        <Choices s={s} initial={choice} errors={errors} />
         <fieldset className="card"><legend>Squadra e camera</legend>
           <Field name="team" label="Squadra per cui giochi" error={errors.team}>
             {s.teams.length ? <select id="team" name="team" defaultValue={edit.team}><option value="">Scegli…</option>{[...new Set([...s.teams, ...(edit.team ? [edit.team] : [])])].map((t) => <option key={t}>{t}</option>)}</select>
@@ -159,7 +186,7 @@ function Form({ token, settings: s, name, mates, edit, onDone }: Props & { edit:
 
         <section className="card">
           <details><summary>Come usiamo i tuoi dati</summary>
-            <p>Li raccoglie {s.organizer || "chi organizza la trasferta"} solo per organizzare il viaggio: biglietti, alloggio, iscrizione al torneo ed emergenze. Possono essere comunicati a compagnia aerea, hotel e organizzatori del torneo per gli stessi scopi. Sono salvati cifrati e saranno cancellati quando la trasferta è conclusa. Puoi chiedere di vederli, correggerli o cancellarli a chi ti ha mandato il link. Gli altri giocatori vedono solo il tuo nome.</p></details>
+            <p>Li raccoglie {s.organizer || "chi organizza la trasferta"} solo per organizzare il viaggio: biglietti, hotel o ostello, iscrizione al torneo ed emergenze. Possono essere comunicati a compagnie di trasporto, struttura che vi ospita e organizzatori del torneo per gli stessi scopi. Sono salvati cifrati e saranno cancellati quando la trasferta è conclusa. Puoi chiedere di vederli, correggerli o cancellarli a chi ti ha mandato il link. Gli altri giocatori vedono solo il tuo nome.</p></details>
           <div className={errors.privacy ? "field err" : "field"}>
             <label className="check"><input type="checkbox" name="privacy" value="1" defaultChecked={!!d} />Ho letto come vengono usati i miei dati</label>
             {errors.privacy && <p className="msg" role="alert">{errors.privacy}</p>}

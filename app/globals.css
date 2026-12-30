@@ -40,3 +40,12 @@ td .acts{flex-wrap:nowrap}td button,td .btn{min-height:44px;padding:6px 12px;whi
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 14px;align-items:start}ul{padding-left:20px;margin:8px 0}
 @media(max-width:700px){.players thead{display:none}.players tr{display:block;border-top:1px solid var(--line);padding:12px 0}.players td{display:block;border:0;padding:2px 0}.players td .acts{margin-top:8px;flex-wrap:wrap}}
 .card>h2{margin-bottom:10px}
+h3{font:700 1.25rem/1.15 var(--disp);margin:0 0 6px}form h3{margin:8px 0 10px}
+summary.h2{font:700 1.5rem/1.1 var(--disp)}
+.program section{padding:14px 0 6px;border-top:1px solid var(--line);margin-top:10px}.program ul{list-style:none;padding:0;margin:0}
+.program li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;padding:7px 0}.program small,.option small{display:block;color:var(--soft);font-size:.92rem}
+.program .day{color:var(--blue);font-weight:600;margin:0}.program .time{font:700 1.2rem/1.3 var(--disp)}
+.options{display:grid;gap:10px}.option{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid #8396a8;border-radius:8px;cursor:pointer}
+.option input{width:20px;height:20px;margin:0;accent-color:var(--blue)}.option:has(:checked){border-color:var(--blue);background:#e4f1fb;box-shadow:inset 0 0 0 1px var(--blue)}
+.err .option{border-color:var(--bad)}.price{text-align:right;max-width:90px}
+.rows .total dt{color:var(--ink);font-weight:600}.rows .total dd{font:700 1.7rem/1.1 var(--disp)}

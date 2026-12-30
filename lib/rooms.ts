@@ -1,4 +1,5 @@
 import type { Player } from "./server";
+import { choiceState } from "./trip";
 import { DOCS, isMinor, today, type Settings } from "./validate";
 export function rooms(players: Player[]) {
   const by = new Map(players.map((p) => [p.id, p]));
@@ -14,8 +15,10 @@ export function rooms(players: Player[]) {
 }
 export function problems(p: Player, s: Settings): string[] {
   if (!p.data) return [];
-  const out: string[] = [], limit = s.end || today();
+  const out: string[] = [], c = choiceState(p, s.costs), limit = s.end || today();
   if (p.data.docExpiry < limit) out.push("documento scaduto al rientro");
+  if (c === "manca") out.push("deve scegliere voli e alloggio");
+  if (c === "cambiata") out.push("deve riconfermare i costi");
   if (!(p.data.docType in DOCS)) out.push("documento da verificare");
   if (isMinor(p.data.birthDate, s.start || today())) out.push("minorenne");
   return out;

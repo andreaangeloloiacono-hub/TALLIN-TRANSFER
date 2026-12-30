@@ -1,7 +1,8 @@
 import { isDate, nameCodes, normCode, parseCF } from "./cf.ts";
+import { COSTS, type Costs } from "./trip.ts";
 
-export type Settings = { title: string; organizer: string; start: string; end: string; deadline: string; teams: string[] };
-export const DEFAULTS: Settings = { title: "Trasferta Tallinn", organizer: "", start: "", end: "", deadline: "", teams: [] };
+export type Settings = { title: string; organizer: string; start: string; end: string; deadline: string; teams: string[]; costs: Costs; hostelName: string; hostelNote: string };
+export const DEFAULTS: Settings = { title: "Trasferta Tallinn", organizer: "", start: "2027-03-05", end: "2027-03-07", deadline: "", teams: [], costs: COSTS, hostelName: "", hostelNote: "" };
 
 export const DOCS: Record<string, string> = {
   cie: "Carta d'identità elettronica italiana",
@@ -19,7 +20,7 @@ export const FIELDS = {
 } as const;
 export type Key = keyof typeof FIELDS;
 export type Data = Record<Key, string>;
-export type Errors = Partial<Record<Key | "attending" | "team" | "roommate" | "privacy" | "form", string>>;
+export type Errors = Partial<Record<Key | "attending" | "travel" | "lodging" | "team" | "roommate" | "privacy" | "form", string>>;
 
 export const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
 export const itDate = (s: string) => (s ? s.split("-").reverse().join("/") : "");
