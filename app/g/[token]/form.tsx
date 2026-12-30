@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { parseCF } from "@/lib/cf";
 import { DOCS, isMinor, today, type Data, type Errors, type Settings } from "@/lib/validate";
 import type { Choice } from "@/lib/trip";
-import { Choices, TeamPick } from "@/app/trip";
+import { Choices, Program, TeamPick } from "@/app/trip";
 import { choose, submit, unlock } from "../actions";
 
 type Summary = { team: string; travel: string; lodging: string; cost: string; paid: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
-type Props = { token: string; settings: Settings; name: string; team: string; status: "attesa" | "si" | "no"; mates: { id: string; name: string }[]; summary: Summary | null; choice: Choice; choiceState: "manca" | "cambiata" | "ok" };
+type Props = { token: string; settings: Settings; name: string; team: string; status: "attesa" | "si" | "no"; mates: { id: string; name: string }[]; summary: Summary | null; joined: boolean; choice: Choice; choiceState: "manca" | "cambiata" | "ok" };
 const OFFLINE = "Invio non riuscito. Controlla la connessione e riprova: i dati scritti sono ancora qui.";
 
 export function PlayerFlow(p: Props) {
@@ -92,10 +92,10 @@ function Field({ name, label, error, hint, children }: { name: string; label: st
   );
 }
 
-function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props & { edit: { code: string; data?: Data; team: string; roommate: string; roommateName?: string }; onDone: () => void }) {
+function Form({ choice, joined, token, settings: s, name, mates, edit, onDone }: Props & { edit: { code: string; data?: Data; team: string; roommate: string; roommateName?: string }; onDone: () => void }) {
   const d = edit.data;
   const ref = useRef<HTMLFormElement>(null);
-  const [going, setGoing] = useState(d ? "si" : "");
+  const [going, setGoing] = useState(d || (joined && edit.team) ? "si" : "");
   const [team, setTeam] = useState(edit.team);
   const [mate, setMate] = useState(edit.roommate);
   const [errors, setErrors] = useState<Errors>({});
@@ -137,6 +137,8 @@ function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props &
         <TeamPick teams={[...new Set([...s.teams, ...(edit.team ? [edit.team] : [])])]} value={team} onChange={setTeam} error={errors.team} />
         {!team && <p className="lead" style={{ marginTop: 10 }}>Scegli la squadra per continuare.</p>}
       </fieldset>}
+
+      {!d && going !== "no" && <details className="card" open><summary className="h2">Programma del viaggio</summary><Program /></details>}
 
       {going === "si" && team && <>
         <Choices s={s} initial={choice} errors={errors} />

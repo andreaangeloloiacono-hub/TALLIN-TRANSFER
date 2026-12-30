@@ -40,14 +40,14 @@ export default async function Page({ params }: P) {
     <main className="narrow">
       <Theme s={s} />
       <Pass s={s} name={p.name} status={p.status} />
-      {!p.approved && <div className="card"><h2>Iscrizione ricevuta</h2><p>Questa è la tua pagina personale: salva il link per tornarci. Puoi già compilare tutto; l’organizzatore approverà il tuo nome.</p><Copy text={`${await siteOrigin()}/g/${token}`} label="Copia il mio link" /></div>}
+      {!p.approved && <div className="card"><h2>{p.status === "attesa" ? "Passo 2 di 2: completa i tuoi dati" : "Iscrizione ricevuta"}</h2><p>{p.status === "attesa" && "Compila qui sotto voli, hotel o ostello, codice fiscale e documento, poi invia. "}Questa è la tua pagina personale: salva il link per tornarci. L’organizzatore approverà il tuo nome.</p><Copy text={`${await siteOrigin()}/g/${token}`} label="Copia il mio link" /></div>}
       {s.deadline && (p.status === "attesa" || (p.status === "si" && choiceState(p, s.costs) !== "ok")) && (
         <p className={s.deadline < today() ? "note bad" : "note"}>
           {s.deadline < today() ? `Il termine era il ${itDate(s.deadline)}: rispondi subito.` : `Rispondi entro il ${itDate(s.deadline)}.`}
         </p>
       )}
-      <details className="card" open={p.status === "attesa" || (p.status === "si" && choiceState(p, s.costs) !== "ok")}><summary className="h2">Programma del viaggio</summary><Program /></details>
-      <PlayerFlow choice={{ travel: p.travel, lodging: p.lodging, quote: p.quote }} choiceState={choiceState(p, s.costs)} token={token} settings={s} name={p.name} team={p.team} status={p.status} mates={mates} summary={summary} />
+      {p.status === "si" && <details className="card" open={choiceState(p, s.costs) !== "ok"}><summary className="h2">Programma del viaggio</summary><Program /></details>}
+      <PlayerFlow joined={!p.approved} choice={{ travel: p.travel, lodging: p.lodging, quote: p.quote }} choiceState={choiceState(p, s.costs)} token={token} settings={s} name={p.name} team={p.team} status={p.status} mates={mates} summary={summary} />
     </main>
   );
 }

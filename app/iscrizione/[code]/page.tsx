@@ -25,8 +25,8 @@ export default async function Join({ params }: { params: Promise<{ code: string 
       <header className="pass"><div className="pass-top"><Logo /><p>Iscrizione alla trasferta</p><h1>{s.title}</h1></div>
         <dl className="pass-stub"><div><dt>Andata</dt><dd>{itDate(s.start).slice(0, 5)}</dd></div><div><dt>Ritorno</dt><dd>{itDate(s.end).slice(0, 5)}</dd></div><div><dt>Rispondi entro</dt><dd>{itDate(s.deadline).slice(0, 5)}</dd></div></dl></header>
       {back}
-      <section className="card">{me && <h2>Iscrivi un’altra persona</h2>}
-        <ActionForm action={join.bind(null, code)} button="Continua" className="big">
+      <section className="card"><p className="note"><b>Passo 1 di 2.</b> Dopo «Continua» inserisci codice fiscale, documento e gli altri dati, e scegli voli e hotel o ostello.</p>{me && <h2>Iscrivi un’altra persona</h2>}
+        <ActionForm action={join.bind(null, code)} button="Continua con i tuoi dati" className="big">
           <fieldset className="plain"><legend>1. Per quale squadra giochi?</legend><TeamPick teams={s.teams} /></fieldset>
           <h2 style={{ marginBottom: 10 }}>2. Chi sei?</h2>
           <div className="two"><div className="field"><label htmlFor="firstName">Nome</label><input id="firstName" name="firstName" required autoComplete={me ? "off" : "given-name"} /></div>
