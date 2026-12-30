@@ -56,3 +56,4 @@ input[type=color]{padding:4px!important;cursor:pointer}
 fieldset.plain{border:0;padding:0;margin:0 0 20px;min-width:0}fieldset.plain legend{padding:0;margin-bottom:10px}
 .teams .option{grid-template-columns:20px minmax(0,1fr);min-height:52px}
 .logo{display:block;width:132px;aspect-ratio:var(--logo,2.86);background:currentColor;-webkit-mask:url(/fury.png) center/contain no-repeat;mask:url(/fury.png) center/contain no-repeat}.pass .logo{margin-bottom:18px}.masthead h1{margin-right:auto}
+.flights td:nth-child(-n+3),.flights td:nth-child(5){white-space:nowrap}#partenze h3{margin-top:20px}@media(max-width:700px){.flights td:nth-child(-n+2){display:inline-block;font-weight:600;margin-right:10px}}

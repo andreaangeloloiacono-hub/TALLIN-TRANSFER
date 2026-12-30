@@ -2,6 +2,7 @@ import Link from "next/link";
 import { allPlayers, configProblems, getJoinCode, getSettings, isAdmin, siteOrigin } from "@/lib/server";
 import { itDate } from "@/lib/validate";
 import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
+import { CHECKED, FLIGHTS } from "@/lib/flights";
 import { problems, rooms } from "@/lib/rooms";
 import { addPlayers, approve, closeJoin, deletePlayer, login, logout, newJoinCode, saveSettings, settle, undoPaid, wipe } from "./actions";
 import { Logo, Theme } from "@/app/pass";
@@ -72,6 +73,14 @@ export default async function Admin() {
               <td>{pr.length ? <span className="warn">{pr.join(", ")}</span> : p.data ? "A posto" : "—"}</td>
               <td><div className="acts"><a className="btn" target="_blank" rel="noreferrer" href={whatsapp(p.phone, `Ciao ${p.name.split(" ")[0]}! ${p.status === "si" && choiceState(p, s.costs) !== "ok" ? `Per ${s.title} guarda voli e costi, poi conferma viaggio e alloggio` : `Guarda voli e costi di ${s.title}, conferma se ci sei e inserisci i dati per il viaggio`}${s.deadline ? ` entro il ${itDate(s.deadline)}` : ""}. Il link è solo tuo, non inoltrarlo: ${url}`)}>WhatsApp</a><Copy text={url} /></div></td></tr>); })}
         </tbody></table></div>}
+      </section>
+
+      <section className="card" id="partenze"><h2>Partenze possibili</h2>
+        <p>Orari locali e prezzi «da» a persona, solo andata, visti sui siti delle compagnie il {itDate(CHECKED)}. Cambiano spesso: ricontrolla prima di comprare su <a href="https://www.ryanair.com/it/it" target="_blank" rel="noreferrer">Ryanair</a> e <a href="https://www.airbaltic.com" target="_blank" rel="noreferrer">airBaltic</a>.</p>
+        {FLIGHTS.map((g) => <div key={g.title}><h3>{g.title}</h3><p>{g.info}</p>
+          <div className="scroll"><table className="players flights"><thead><tr><th>Giorno</th><th>Orario</th><th>Tratta</th><th>Compagnia</th><th>Prezzo</th><th>Note</th></tr></thead><tbody>
+            {g.list.map((v) => <tr key={v.day + v.airline + v.route}><td>{v.day}</td><td>{v.time ?? "sul sito"}</td><td>{v.route}</td><td>{v.airline}</td><td>{v.price === null ? "sul sito" : `da ${euro(v.price)}`}</td><td>{v.group && <span className="tag si">Volo del gruppo</span>} {v.note}</td></tr>)}
+          </tbody></table></div></div>)}
       </section>
 
       <div className="cols">
