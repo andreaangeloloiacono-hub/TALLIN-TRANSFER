@@ -82,14 +82,14 @@ export async function q<T = Record<string, unknown>>(text: string, values: unkno
 
 export type Player = {
   id: string; name: string; phone: string; team: string; token: string; status: "attesa" | "si" | "no";
-  data: Data | null; roommate_id: string | null; submitted_at: Date | null;
+  data: Data | null; roommate_id: string | null; submitted_at: Date | null; created_at: Date;
   travel: Travel | null; lodging: Lodging | null; quote: string | null; chosen_at: Date | null;
   paid_cents: number | null; paid_at: Date | null; approved: boolean; roommate_name: string | null;
   out_route: string | null; back_route: string | null;
 };
 type Row = Omit<Player, "phone" | "token" | "data"> & { phone_enc: string | null; token_enc: string; data_enc: string | null };
 const toPlayer = (r: Row): Player => ({
-  id: r.id, name: r.name, team: r.team, status: r.status, roommate_id: r.roommate_id, submitted_at: r.submitted_at,
+  id: r.id, name: r.name, team: r.team, status: r.status, roommate_id: r.roommate_id, submitted_at: r.submitted_at, created_at: r.created_at,
   travel: r.travel, lodging: r.lodging, quote: r.quote, chosen_at: r.chosen_at,
   paid_cents: r.paid_cents, paid_at: r.paid_at, approved: r.approved, roommate_name: r.roommate_name, out_route: r.out_route, back_route: r.back_route,
   phone: r.phone_enc ? decrypt(r.phone_enc) : "", token: decrypt(r.token_enc),

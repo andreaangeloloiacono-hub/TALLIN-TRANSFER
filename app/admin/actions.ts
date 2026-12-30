@@ -118,7 +118,8 @@ export async function wipe(_: Msg, f: FormData): Promise<Msg> {
   await requireAdmin();
   if (txt(f, "confirm").toUpperCase() !== "CANCELLA") return { error: "Scrivi CANCELLA per confermare" };
   await q("delete from players");
-  await q("update settings set data = data - 'joinCode' where id=1");
+  const keep = f.get("keepLink") === "1";
+  if (!keep) await q("update settings set data = data - 'joinCode' where id=1");
   revalidatePath("/admin");
-  return { ok: "Tutti i giocatori e i loro dati sono stati cancellati" };
+  return { ok: `Tutti i giocatori e i loro dati sono stati cancellati.${keep ? " Il link del gruppo funziona ancora." : ""}` };
 }
