@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { HOTEL, PROGRAM, bed, euro, isLodging, isTravel, quoteOf, total, transport, type Choice, type Costs, type Lodging, type Travel } from "@/lib/trip";
+import { BACK, OUT, type Route } from "@/lib/flights";
+import { HOTEL, PROGRAM, backOf, backPrice, bed, euro, extraNights, isLodging, isTravel, outOf, outPrice, quoteOf, total, transport, type Choice, type Costs, type Lodging, type Travel } from "@/lib/trip";
 import type { Errors, Settings } from "@/lib/validate";
 
 export function Program() {
@@ -23,16 +24,25 @@ export function Choices({ s, initial, errors }: { s: Settings; initial?: Partial
   const c: Costs = s.costs;
   const [t, setT] = useState<Travel | null>(isTravel(initial?.travel) ? initial.travel : null);
   const [l, setL] = useState<Lodging | null>(isLodging(initial?.lodging) ? initial.lodging : null);
+  const [a, setA] = useState(initial?.out_route && outPrice(c, initial.out_route) !== null ? initial.out_route : "gruppo");
+  const [b, setB] = useState(initial?.back_route && backPrice(c, initial.back_route) !== null ? initial.back_route : "gruppo");
+  const r = { out_route: a, back_route: b }, extra = t === "gruppo" ? extraNights(r) : [], fly = t === "gruppo" ? transport(c, r) ?? 0 : 0;
+  const pick = (name: "out_route" | "back_route", legend: string, list: Route[], price: (c: Costs, id: string) => number | null, on: string, set: (id: string) => void) => (
+    <fieldset className="card"><legend>{legend}</legend><div className="options">
+      {list.filter((x) => price(c, x.id) !== null).map((x) => <label className="option" key={x.id}><input type="radio" name={name} value={x.id} checked={on === x.id} onChange={() => set(x.id)} />
+        <span><b>{x.day}</b><b className="route">{x.title}</b>{x.legs.map((l) => <small key={l}>{l}</small>)}{x.note && <small>{x.note}</small>}{x.extra && <small>Notte di {x.extra} in più, non inclusa</small>}</span><b className="price">{euro(price(c, x.id))}</b></label>)}
+    </div></fieldset>);
   const opt = (name: "travel" | "lodging", value: string, on: boolean, set: () => void, title: string, text: string, price: string) => (
     <label className="option"><input type="radio" name={name} value={value} checked={on} onChange={set} /><span><b>{title}</b><small>{text}</small></span><b className="price">{price}</b></label>);
   return (<>
     <fieldset className={errors.travel && !t ? "card field err" : "card"}><legend>Voli e bus</legend>
       <div className="options">
-        {opt("travel", "gruppo", t === "gruppo", () => setT("gruppo"), "Approvo e viaggio con il gruppo", "Prendo i voli e il bus del programma", euro(transport(c)))}
+        {opt("travel", "gruppo", t === "gruppo", () => setT("gruppo"), "Scelgo i voli qui", "Andata e ritorno a scelta. I biglietti li prende l’organizzatore", t === "gruppo" ? euro(fly) : "")}
         {opt("travel", "autonomo", t === "autonomo", () => setT("autonomo"), "Viaggio per conto mio", "Ai biglietti penso io", "—")}
       </div>
       {errors.travel && !t && <p className="msg" role="alert">{errors.travel}</p>}
     </fieldset>
+    {t === "gruppo" && <>{pick("out_route", "Andata", OUT, outPrice, a, setA)}{pick("back_route", "Ritorno", BACK, backPrice, b, setB)}</>}
     <fieldset className={errors.lodging && !l ? "card field err" : "card"}><legend>Dove dormi</legend>
       <div className="options">
         {opt("lodging", "hotel", l === "hotel", () => setL("hotel"), HOTEL, "2 notti in doppia condivisa, 2 letti singoli. Colazione a buffet e palestra incluse", euro(c.hotel))}
@@ -41,13 +51,14 @@ export function Choices({ s, initial, errors }: { s: Settings; initial?: Partial
       {errors.lodging && !l && <p className="msg" role="alert">{errors.lodging}</p>}
     </fieldset>
     {t && l && <section className="card" aria-live="polite"><h2>Il tuo costo indicativo</h2>
-      <input type="hidden" name="quote" value={quoteOf(c, t, l)} />
+      <input type="hidden" name="quote" value={quoteOf(c, t, l, r)} />
       <dl className="rows">
-        {t === "gruppo" && <><Row k="Volo Bergamo – Riga" v={euro(c.out)} /><Row k="Bus Riga – Tallinn" v={euro(c.bus)} /><Row k="Volo Tallinn – Milano, via Vilnius" v={euro(c.back)} /></>}
+        {t === "gruppo" && <><Row k={`Andata, ${outOf(a)?.day}`} v={euro(outPrice(c, a))} /><Row k={`Ritorno, ${backOf(b)?.day}`} v={euro(backPrice(c, b))} /></>}
         <Row k={l === "hotel" ? "Hotel, 2 notti con colazione" : "Ostello, 2 notti"} v={euro(bed(c, l))} />
         <Row k="Assicurazione personale, viaggio e calcio" v={euro(c.insurance)} />
-        <div className="total"><dt>Totale</dt><dd>{total(c, t, l) === null ? `${euro(c.insurance + (t === "gruppo" ? transport(c) : 0))} + ostello` : euro(total(c, t, l))}</dd></div>
+        <div className="total"><dt>Totale</dt><dd>{total(c, t, l, r) === null ? `${euro(c.insurance + fly)} + ostello` : euro(total(c, t, l, r))}</dd></div>
       </dl>
+      {extra.length > 0 && <p className="note bad">Non è inclusa la notte di {extra.join(" e di ")}: accordati con l’organizzatore.</p>}
       <p className="note">Si paga in contanti all’organizzatore, che segnerà il pagamento.</p>
       <p className="lead">Esclusi bagagli extra, quota torneo, altri pasti e trasferimenti locali.{t === "autonomo" && " Esclusi anche i tuoi biglietti."}</p>
     </section>}

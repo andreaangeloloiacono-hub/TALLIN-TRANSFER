@@ -1,6 +1,7 @@
 // Programma e costi della trasferta. I costi si cambiano dal pannello; il programma qui.
-export type Costs = { out: number; bus: number; back: number; hotel: number; hostel: number | null; insurance: number }; // centesimi di euro
-export const COSTS: Costs = { out: 7000, bus: 938, back: 3916, hotel: 6229, hostel: null, insurance: 2990 };
+import { BACK, FARES, OUT, type Route } from "./flights.ts";
+export type Costs = { out: number; bus: number; back: number; hotel: number; hostel: number | null; insurance: number; fares: Record<string, number | null> }; // centesimi di euro
+export const COSTS: Costs = { out: 7000, bus: 938, back: 3916, hotel: 6229, hostel: null, insurance: 2990, fares: FARES };
 export const HOTEL = "Hampton by Hilton Tallinn";
 
 export const PROGRAM = [
@@ -19,27 +20,46 @@ export const PROGRAM = [
 
 export type Travel = "gruppo" | "autonomo";
 export type Lodging = "hotel" | "ostello";
-export const TRAVEL: Record<Travel, string> = { gruppo: "Voli del gruppo", autonomo: "Per conto proprio" };
+export const TRAVEL: Record<Travel, string> = { gruppo: "Biglietti dall’organizzatore", autonomo: "Per conto proprio" };
 export const LODGING: Record<Lodging, string> = { hotel: "Hotel", ostello: "Ostello" };
 export const isTravel = (v: unknown): v is Travel => v === "gruppo" || v === "autonomo";
 export const isLodging = (v: unknown): v is Lodging => v === "hotel" || v === "ostello";
 
 export const euro = (c: number | null) => (c === null ? "da confermare" : (c / 100).toFixed(2).replace(".", ",") + " €");
-export const transport = (c: Costs) => c.out + c.bus + c.back;
+export type Routes = { out_route: string | null; back_route: string | null }; // null = percorso del gruppo
+export const outOf = (id?: string | null): Route | undefined => OUT.find((r) => r.id === (id || "gruppo"));
+export const backOf = (id?: string | null): Route | undefined => BACK.find((r) => r.id === (id || "gruppo"));
+export const outPrice = (c: Costs, id?: string | null) => (!outOf(id) ? null : !id || id === "gruppo" ? c.out + c.bus : c.fares[id] ?? null);
+export const backPrice = (c: Costs, id?: string | null) => (!backOf(id) ? null : !id || id === "gruppo" ? c.back : c.fares[id] ?? null);
+export function transport(c: Costs, r?: Partial<Routes>): number | null {
+  const a = outPrice(c, r?.out_route), b = backPrice(c, r?.back_route);
+  return a === null || b === null ? null : a + b;
+}
+export const routeText = (r?: Route) => (r ? `${r.day}, ${r.title}` : "");
+export const extraNights = (r: Partial<Routes>) => [outOf(r.out_route)?.extra, backOf(r.back_route)?.extra].filter((x): x is string => !!x);
+// Giorno di rientro: può essere dopo la fine prevista della trasferta.
+export const returnDate = (end: string, p: { travel: string | null } & Partial<Routes>) => {
+  const d = p.travel === "gruppo" ? backOf(p.back_route)?.date ?? "" : "";
+  return p.back_route && d > end ? d : end;
+};
 export const bed = (c: Costs, l: Lodging) => (l === "hotel" ? c.hotel : c.hostel);
-export function total(c: Costs, t: Travel, l: Lodging): number | null {
-  const b = bed(c, l);
-  return b === null ? null : b + c.insurance + (t === "gruppo" ? transport(c) : 0);
+export function total(c: Costs, t: Travel, l: Lodging, r?: Partial<Routes>): number | null {
+  const b = bed(c, l), v = t === "gruppo" ? transport(c, r) : 0;
+  return b === null || v === null ? null : b + c.insurance + v;
 }
 // Fotografia di ciò che il giocatore ha approvato: se i suoi costi cambiano, deve riconfermare.
-export const quoteOf = (c: Costs, t: Travel, l: Lodging) => `${t}:${t === "gruppo" ? transport(c) : 0}:${l}:${bed(c, l) ?? "nd"}:${c.insurance}`;
-export type Choice = { travel: Travel | null; lodging: Lodging | null; quote: string | null };
+export const quoteOf = (c: Costs, t: Travel, l: Lodging, r?: Partial<Routes>) => {
+  const a = r?.out_route || "gruppo", b = r?.back_route || "gruppo";
+  // Il formato di chi viaggia con il gruppo non cambia: le approvazioni già date restano valide.
+  return `${t}:${t === "gruppo" ? transport(c, r) ?? "nd" : 0}:${l}:${bed(c, l) ?? "nd"}:${c.insurance}` + (t === "gruppo" && (a !== "gruppo" || b !== "gruppo") ? `:${a}+${b}` : "");
+};
+export type Choice = { travel: Travel | null; lodging: Lodging | null; quote: string | null } & Partial<Routes>;
 export const choiceState = (p: Choice, c: Costs): "manca" | "cambiata" | "ok" =>
-  !p.travel || !p.lodging ? "manca" : p.quote === quoteOf(c, p.travel, p.lodging) ? "ok" : "cambiata";
+  !p.travel || !p.lodging ? "manca" : p.quote === quoteOf(c, p.travel, p.lodging, p) && (p.travel === "autonomo" || transport(c, p) !== null) ? "ok" : "cambiata";
 
 // Pagamento in contanti, segnato solo dall'organizzatore. `due` null = importo non ancora definito.
 export function payment(p: Choice & { status: string; paid_cents: number | null }, c: Costs) {
-  const due = p.status === "no" ? 0 : p.status === "si" && choiceState(p, c) === "ok" ? total(c, p.travel!, p.lodging!) : null;
+  const due = p.status === "no" ? 0 : p.status === "si" && choiceState(p, c) === "ok" ? total(c, p.travel!, p.lodging!, p) : null;
   const paid = p.paid_cents ?? 0;
   return { due, paid, diff: due === null ? null : due - paid };
 }

@@ -7,7 +7,7 @@ import type { Choice } from "@/lib/trip";
 import { Choices, Program, TeamPick } from "@/app/trip";
 import { choose, submit, unlock } from "../actions";
 
-type Summary = { team: string; travel: string; lodging: string; cost: string; paid: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
+type Summary = { team: string; travel: string; out: string; back: string; extra: string; lodging: string; cost: string; paid: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
 type Props = { token: string; settings: Settings; name: string; team: string; status: "attesa" | "si" | "no"; mates: { id: string; name: string }[]; summary: Summary | null; joined: boolean; choice: Choice; choiceState: "manca" | "cambiata" | "ok" };
 const OFFLINE = "Invio non riuscito. Controlla la connessione e riprova: i dati scritti sono ancora qui.";
 
@@ -29,10 +29,12 @@ export function PlayerFlow(p: Props) {
     {p.choiceState !== "ok" && <ChoiceForm {...p} onDone={() => { router.refresh(); window.scrollTo(0, 0); }} />}
     <section className="card">
       <h2>{p.choiceState === "ok" ? "Tutto ricevuto" : "I dati che ci hai già inviato"}</h2>
-      {s.expiring && <p className="note bad">Le date sono cambiate: il tuo documento scade prima del rientro e va rinnovato.</p>}
+      {s.expiring && <p className="note bad">Il tuo documento scade prima del rientro e va rinnovato.</p>}
       <dl className="rows">
         <div><dt>Squadra</dt><dd>{s.team}</dd></div>
         <div><dt>Viaggio</dt><dd>{s.travel}</dd></div>
+        {s.out && <><div><dt>Andata</dt><dd>{s.out}</dd></div><div><dt>Ritorno</dt><dd>{s.back}</dd></div></>}
+        {s.extra && <div><dt>Notte in più, non inclusa</dt><dd>{s.extra}</dd></div>}
         <div><dt>Alloggio</dt><dd>{s.lodging}</dd></div>
         <div><dt>Costo indicativo</dt><dd>{s.cost}</dd></div>
         <div><dt>Pagamento in contanti</dt><dd>{s.paid}</dd></div>
@@ -138,7 +140,7 @@ function Form({ choice, joined, token, settings: s, name, mates, edit, onDone }:
         {!team && <p className="lead" style={{ marginTop: 10 }}>Scegli la squadra per continuare.</p>}
       </fieldset>}
 
-      {!d && going !== "no" && <details className="card" open><summary className="h2">Programma del viaggio</summary><Program /></details>}
+      {!d && going !== "no" && <details className="card" open><summary className="h2">Programma del gruppo</summary><Program /></details>}
 
       {going === "si" && team && <>
         <Choices s={s} initial={choice} errors={errors} />

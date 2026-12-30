@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { allPlayers, configProblems, getJoinCode, getSettings, isAdmin, siteOrigin } from "@/lib/server";
 import { itDate } from "@/lib/validate";
-import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
-import { CHECKED, FLIGHTS } from "@/lib/flights";
+import { LODGING, TRAVEL, backOf, choiceState, euro, extraNights, outOf, payment, paymentLabel, total } from "@/lib/trip";
+import { BACK, CHECKED, FLIGHTS, OUT } from "@/lib/flights";
 import { problems, rooms } from "@/lib/rooms";
 import { addPlayers, approve, closeJoin, deletePlayer, login, logout, newJoinCode, saveSettings, settle, undoPaid, wipe } from "./actions";
 import { Logo, Theme } from "@/app/pass";
@@ -36,6 +36,10 @@ export default async function Admin() {
     ["Hotel", going.filter((p) => p.lodging === "hotel")], ["Ostello", going.filter((p) => p.lodging === "ostello")],
     ["Devono ancora scegliere", going.filter((p) => !p.travel || !p.lodging)],
   ] as const;
+  // Quanti biglietti comprare per ogni percorso scelto, solo per chi ha approvato il prezzo attuale.
+  const buying = going.filter((p) => p.travel === "gruppo"), ready = buying.filter((p) => choiceState(p, s.costs) === "ok");
+  const tickets = ([["Andata", OUT, "out_route"], ["Ritorno", BACK, "back_route"]] as const).map(([t, list, k]) => ({ t, rows: list.map((r) => ({ r, l: ready.filter((p) => (p[k] || "gruppo") === r.id) })).filter((x) => x.l.length) }));
+  const nights = buying.filter((p) => extraNights(p).length);
   const money = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2).replace(".", ","));
   const pays = new Map(players.map((p) => [p.id, payment(p, s.costs)]));
   const cash = [...pays.values()].reduce((a, x) => a + x.paid, 0);
@@ -49,7 +53,7 @@ export default async function Admin() {
     <main>
       <Theme s={s} />
       <div className="bar masthead"><Logo /><h1>{s.title}</h1><div className="acts"><a className="btn" href="/admin/export">Scarica elenco Excel (CSV)</a><form action={logout}><button className="ghost">Esci</button></form></div></div>
-      <dl className="tally"><div><dt>partono</dt><dd>{n("si")}</dd></div><div><dt>con i voli del gruppo</dt><dd>{groups[0][1].length}</dd></div><div><dt>in hotel</dt><dd>{groups[2][1].length}</dd></div><div><dt>in ostello</dt><dd>{groups[3][1].length}</dd></div><div><dt>in attesa</dt><dd>{n("attesa")}</dd></div><div><dt>non partono</dt><dd>{n("no")}</dd></div><div><dt>da controllare</dt><dd>{players.filter((p) => problems(p, s).length).length}</dd></div></dl>
+      <dl className="tally"><div><dt>partono</dt><dd>{n("si")}</dd></div><div><dt>biglietti da prendere</dt><dd>{groups[0][1].length}</dd></div><div><dt>in hotel</dt><dd>{groups[2][1].length}</dd></div><div><dt>in ostello</dt><dd>{groups[3][1].length}</dd></div><div><dt>in attesa</dt><dd>{n("attesa")}</dd></div><div><dt>non partono</dt><dd>{n("no")}</dd></div><div><dt>da controllare</dt><dd>{players.filter((p) => problems(p, s).length).length}</dd></div></dl>
 
       <section className="card"><h2>Link unico per il gruppo</h2>
         {code ? <><p>Giralo nel gruppo: ognuno si iscrive da solo e tu approvi i nomi.</p><p className="link">{joinUrl}</p>
@@ -66,13 +70,19 @@ export default async function Admin() {
         {!players.length ? <p>Nessun giocatore approvato. Gira il link unico oppure aggiungi l’elenco qui sotto.</p> :
         <div className="scroll"><table className="players"><thead><tr><th>Nome</th><th>Risposta</th><th>Squadra</th><th>Viaggio e alloggio</th><th>Pagamento in contanti</th><th>Controlli</th><th>Link personale</th></tr></thead><tbody>
           {players.map((p) => { const url = `${origin}/g/${p.token}`, pr = problems(p, s), pay = pays.get(p.id)!; return (
-            <tr key={p.id}><td><Link href={`/admin/${p.id}`}>{p.name}</Link></td><td><span className={`tag ${p.status}`}>{ST[p.status]}</span></td><td>{p.team || "—"}</td><td>{p.travel && p.lodging ? <>{TRAVEL[p.travel]}, {LODGING[p.lodging].toLowerCase()}<br />{euro(total(s.costs, p.travel, p.lodging))}</> : "—"}</td>
+            <tr key={p.id}><td><Link href={`/admin/${p.id}`}>{p.name}</Link></td><td><span className={`tag ${p.status}`}>{ST[p.status]}</span></td><td>{p.team || "—"}</td><td>{p.travel && p.lodging ? <>{p.travel === "gruppo" ? <>Andata {outOf(p.out_route)?.day}{!p.out_route && " (gruppo)"}<br />Ritorno {backOf(p.back_route)?.day}{!p.back_route && " (gruppo)"}</> : TRAVEL[p.travel]}, {LODGING[p.lodging].toLowerCase()}<br />{euro(total(s.costs, p.travel, p.lodging, p))}</> : "—"}</td>
               <td><span className={pay.diff === 0 && pay.paid ? "tag si" : pay.diff ? "tag attesa" : ""}>{paymentLabel(pay)}</span>
                 {pay.diff ? <Confirm className="ghost" action={settle.bind(null, p.id, pay.due!, pay.paid)} label={pay.diff < 0 ? "Segna restituito" : pay.paid ? "Segna saldato" : "Segna pagato"} ask={pay.diff < 0 ? `Hai restituito ${euro(-pay.diff)} a ${p.name}?` : `Hai ricevuto ${euro(pay.diff)} in contanti da ${p.name}?`} />
                   : pay.diff === 0 && pay.paid ? <Confirm className="ghost" action={undoPaid.bind(null, p.id)} label="Annulla" ask={`Togliere il pagamento di ${p.name}?`} /> : null}</td>
               <td>{pr.length ? <span className="warn">{pr.join(", ")}</span> : p.data ? "A posto" : "—"}</td>
               <td><div className="acts"><a className="btn" target="_blank" rel="noreferrer" href={whatsapp(p.phone, `Ciao ${p.name.split(" ")[0]}! ${p.status === "si" && choiceState(p, s.costs) !== "ok" ? `Per ${s.title} guarda voli e costi, poi conferma viaggio e alloggio` : `Guarda voli e costi di ${s.title}, conferma se ci sei e inserisci i dati per il viaggio`}${s.deadline ? ` entro il ${itDate(s.deadline)}` : ""}. Il link è solo tuo, non inoltrarlo: ${url}`)}>WhatsApp</a><Copy text={url} /></div></td></tr>); })}
         </tbody></table></div>}
+      </section>
+
+      <section className="card" id="biglietti"><h2>Biglietti da comprare: {ready.length}</h2>
+        {buying.length > ready.length && <p className="warn">Non comprare ancora per chi deve riconfermare: {buying.filter((p) => !ready.includes(p)).map((p) => p.name).join(", ")}</p>}
+        {ready.length === 0 ? <p>Qui vedrai chi va su quale volo, man mano che i giocatori scelgono.</p> : tickets.map(({ t, rows }) => <div key={t}><h3>{t}</h3>{rows.map(({ r, l }) => <div key={r.id}><p><b>{r.day}, {r.title}: {l.length}</b><br />{r.legs.join(", ")}<br />{l.map((p) => p.name).join(", ")}</p></div>)}</div>)}
+        {nights.length > 0 && <p className="note">Notti in più da organizzare, non incluse nei totali: {nights.map((p) => `${p.name} (${extraNights(p).join(" e ")})`).join(", ")}</p>}
       </section>
 
       <section className="card" id="partenze"><h2>Partenze possibili</h2>
@@ -108,6 +118,8 @@ export default async function Admin() {
           <h3>Costi a persona, in euro</h3>
           <div className="two">{([["out", "Volo Bergamo – Riga"], ["bus", "Bus Riga – Tallinn"], ["back", "Volo Tallinn – Milano"], ["hotel", "Hotel, 2 notti"], ["hostel", "Ostello, 2 notti"], ["insurance", "Assicurazione viaggio e calcio"]] as const).map(([k, l]) => <div className="field" key={k}><label htmlFor={k}>{l}</label><input id={k} name={k} inputMode="decimal" placeholder={k === "hostel" ? "da confermare" : ""} defaultValue={money(s.costs[k])} /></div>)}
           <div className="field"><label htmlFor="hostelName">Nome dell’ostello</label><input id="hostelName" name="hostelName" defaultValue={s.hostelName} /></div></div>
+          <h3>Altri voli a scelta, in euro</h3><p>Volo più bus, a persona. Lascia vuoto un prezzo per non proporre quel volo.</p>
+          {([["Andata", OUT], ["Ritorno", BACK]] as const).map(([t, list]) => <div className="two" key={t}>{list.filter((r) => r.id !== "gruppo").map((r) => <div className="field" key={r.id}><label htmlFor={`fare-${r.id}`}>{t} {r.day}: {r.title}</label><input id={`fare-${r.id}`} name={`fare-${r.id}`} inputMode="decimal" placeholder="non proposto" defaultValue={money(s.costs.fares[r.id] ?? null)} /></div>)}</div>)}
           <div className="field"><label htmlFor="hostelNote">Descrizione dell’ostello</label><input id="hostelNote" name="hostelNote" placeholder="Es. camerata da 6, colazione esclusa" defaultValue={s.hostelNote} /><small>Se cambi un costo, chi l’aveva già approvato dovrà riconfermare.</small></div></ActionForm></section>
       </div>
       <section className="card"><details><summary>Trasferta finita: cancella tutti i dati</summary><p>Elimina per sempre giocatori, documenti e link. Non si può annullare.</p><ActionForm action={wipe} button="Cancella tutto" className="danger"><div className="field"><label htmlFor="confirm">Scrivi CANCELLA</label><input id="confirm" name="confirm" autoComplete="off" /></div></ActionForm></details></section>

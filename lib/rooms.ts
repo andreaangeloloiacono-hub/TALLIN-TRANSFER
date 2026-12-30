@@ -1,5 +1,5 @@
 import type { Player } from "./server";
-import { choiceState } from "./trip";
+import { choiceState, returnDate } from "./trip";
 import { DOCS, isMinor, today, type Settings } from "./validate";
 export const nameKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(" ");
 // Compagno scelto dall'elenco oppure scritto a mano, se corrisponde a una sola persona approvata.
@@ -24,7 +24,7 @@ export function rooms(players: Player[]) {
 }
 export function problems(p: Player, s: Settings): string[] {
   if (!p.data) return [];
-  const out: string[] = [], c = choiceState(p, s.costs), limit = s.end || today();
+  const out: string[] = [], c = choiceState(p, s.costs), limit = returnDate(s.end, p) || today();
   if (p.data.docExpiry < limit) out.push("documento scaduto al rientro");
   if (c === "manca") out.push("deve scegliere voli e alloggio");
   if (c === "cambiata") out.push("deve riconfermare i costi");

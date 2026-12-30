@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COSTS, choiceState, euro, parseEuro, payment, paymentLabel, quoteOf, total } from "../lib/trip.ts";
+import { BACK, FARES, OUT } from "../lib/flights.ts";
+import { COSTS, choiceState, returnDate, transport, euro, parseEuro, payment, paymentLabel, quoteOf, total } from "../lib/trip.ts";
 test("costi del volantino più assicurazione", () => {
   assert.equal(euro(total(COSTS, "gruppo", "hotel")), "210,73 €");
   assert.equal(euro(total(COSTS, "autonomo", "hotel")), "92,19 €");
@@ -24,4 +25,19 @@ test("pagamenti in contanti", () => {
   assert.equal(paymentLabel(payment({ ...p, paid_cents: 17000 }, COSTS)), "Versati 170,00 €, mancano 40,73 €");
   assert.equal(paymentLabel(payment({ ...p, status: "no", paid_cents: 21073 }, COSTS)), "Da restituire 210,73 €");
   assert.equal(payment(p, { ...COSTS, hotel: 7000 }).due, null);
+});
+test("combinazioni di volo", () => {
+  assert.equal(quoteOf(COSTS, "gruppo", "hotel"), "gruppo:11854:hotel:6229:2990"); // formato delle approvazioni già salvate
+  assert.deepEqual([...OUT, ...BACK].map((r) => r.id).filter((x) => x !== "gruppo").sort(), Object.keys(FARES).sort());
+  for (const a of OUT) for (const b of BACK) assert.ok(transport(COSTS, { out_route: a.id, back_route: b.id })! > 0);
+  const r = { out_route: "sab-diretto", back_route: "lun-diretto" }, q = quoteOf(COSTS, "gruppo", "hotel", r);
+  assert.equal(euro(total(COSTS, "gruppo", "hotel", r)), "264,07 €");
+  const p = { travel: "gruppo" as const, lodging: "hotel" as const, quote: q, ...r };
+  assert.equal(choiceState(p, COSTS), "ok");
+  assert.equal(choiceState(p, { ...COSTS, out: 9000 }), "ok"); // non usa i voli del gruppo
+  assert.equal(choiceState(p, { ...COSTS, fares: { ...FARES, "sab-diretto": 12000 } }), "cambiata");
+  assert.equal(choiceState(p, { ...COSTS, fares: { ...FARES, "sab-diretto": null } }), "cambiata");
+  assert.equal(transport(COSTS, { out_route: "inventato" }), null);
+  assert.equal(returnDate("2027-03-07", p), "2027-03-08");
+  assert.equal(returnDate("2027-03-07", { travel: "gruppo" }), "2027-03-07");
 });

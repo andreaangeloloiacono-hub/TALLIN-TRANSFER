@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { playerByToken, getSettings, q, siteOrigin } from "@/lib/server";
 import { DOCS, itDate, today } from "@/lib/validate";
-import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
+import { LODGING, TRAVEL, backOf, choiceState, euro, extraNights, outOf, payment, paymentLabel, returnDate, routeText, total } from "@/lib/trip";
 import { Copy } from "@/app/admin/ui";
 import { Pass, Theme } from "@/app/pass";
 import { Program } from "@/app/trip";
@@ -26,15 +26,18 @@ export default async function Page({ params }: P) {
   const summary = d && {
     team: p.team,
     travel: p.travel ? TRAVEL[p.travel] : "da scegliere",
+    out: p.travel === "gruppo" ? routeText(outOf(p.out_route)) : "",
+    back: p.travel === "gruppo" ? routeText(backOf(p.back_route)) : "",
+    extra: p.travel === "gruppo" ? extraNights(p).join(" e ") : "",
     paid: paymentLabel(payment(p, s.costs)),
     lodging: p.lodging ? (p.lodging === "ostello" && s.hostelName) || LODGING[p.lodging] : "da scegliere",
-    cost: p.travel && p.lodging ? euro(total(s.costs, p.travel, p.lodging)) : "—",
+    cost: p.travel && p.lodging ? euro(total(s.costs, p.travel, p.lodging, p)) : "—",
     roommate: mates.find((m) => m.id === p.roommate_id)?.name ?? p.roommate_name ?? "Nessuna preferenza",
     doc: `${DOCS[d.docType]} ${mask(d.docNumber)}`,
     expiry: itDate(d.docExpiry),
     cf: d.cf ? mask(d.cf) : "Non italiano",
     codeLabel: d.cf ? "codice fiscale" : "numero del documento",
-    expiring: !!s.end && d.docExpiry < s.end,
+    expiring: !!s.end && d.docExpiry < returnDate(s.end, p),
   };
   return (
     <main className="narrow">
@@ -46,8 +49,8 @@ export default async function Page({ params }: P) {
           {s.deadline < today() ? `Il termine era il ${itDate(s.deadline)}: rispondi subito.` : `Rispondi entro il ${itDate(s.deadline)}.`}
         </p>
       )}
-      {p.status === "si" && <details className="card" open={choiceState(p, s.costs) !== "ok"}><summary className="h2">Programma del viaggio</summary><Program /></details>}
-      <PlayerFlow joined={!p.approved} choice={{ travel: p.travel, lodging: p.lodging, quote: p.quote }} choiceState={choiceState(p, s.costs)} token={token} settings={s} name={p.name} team={p.team} status={p.status} mates={mates} summary={summary} />
+      {p.status === "si" && <details className="card" open={choiceState(p, s.costs) !== "ok"}><summary className="h2">Programma del gruppo</summary><Program /></details>}
+      <PlayerFlow joined={!p.approved} choice={{ travel: p.travel, lodging: p.lodging, quote: p.quote, out_route: p.out_route, back_route: p.back_route }} choiceState={choiceState(p, s.costs)} token={token} settings={s} name={p.name} team={p.team} status={p.status} mates={mates} summary={summary} />
     </main>
   );
 }

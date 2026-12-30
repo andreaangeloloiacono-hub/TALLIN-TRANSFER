@@ -1,20 +1,24 @@
 "use server";
 import { normCode } from "@/lib/cf";
 import { clearAttempts, encrypt, getSettings, playerByToken, q, same, tooMany, type Player } from "@/lib/server";
-import { choiceState, isLodging, isTravel, quoteOf, type Lodging, type Travel } from "@/lib/trip";
+import { choiceState, isLodging, isTravel, quoteOf, returnDate, transport, type Lodging, type Travel } from "@/lib/trip";
 import { validate, type Data, type Errors, type Settings } from "@/lib/validate";
 
 const codeOf = (d: Data) => d.cf || d.docNumber;
-function readChoice(raw: Record<string, string>, s: Settings): { errors: Errors; values?: [Travel, Lodging, string] } {
+function readChoice(raw: Record<string, string>, s: Settings): { errors: Errors; values?: [Travel, Lodging, string, string | null, string | null] } {
   const { travel, lodging, quote } = raw;
   const errors: Errors = {};
   if (!isTravel(travel)) errors.travel = "Scegli come viaggi";
   if (!isLodging(lodging)) errors.lodging = "Scegli hotel o ostello";
   if (!isTravel(travel) || !isLodging(lodging)) return { errors };
   // Si approva solo il prezzo che si è visto sullo schermo.
-  const now = quoteOf(s.costs, travel, lodging);
+  // Il percorso del gruppo si salva come null.
+  const pick = (v?: string) => (travel === "gruppo" && v && v !== "gruppo" ? v.slice(0, 30) : null);
+  const routes = { out_route: pick(raw.out_route), back_route: pick(raw.back_route) };
+  if (travel === "gruppo" && transport(s.costs, routes) === null) return { errors: { travel: "Uno dei voli scelti non è più disponibile: ricarica la pagina" } };
+  const now = quoteOf(s.costs, travel, lodging, routes);
   if (quote !== now) return { errors: { form: "I costi sono appena cambiati: ricarica la pagina e controlla il nuovo totale" } };
-  return { errors, values: [travel, lodging, now] };
+  return { errors, values: [travel, lodging, now, routes.out_route, routes.back_route] };
 }
 
 // Chi ha già inviato i dati sceglie o riconferma viaggio e alloggio senza ricompilare tutto.
@@ -27,7 +31,7 @@ export async function choose(token: string, form: FormData): Promise<{ ok?: true
   form.forEach((v, k) => { if (typeof v === "string") raw[k] = v; });
   const { errors, values } = readChoice(raw, s);
   if (!values) return { errors };
-  await q("update players set travel=$2, lodging=$3, quote=$4, chosen_at=now() where id=$1", [p.id, ...values]);
+  await q("update players set travel=$2, lodging=$3, quote=$4, out_route=$5, back_route=$6, chosen_at=now() where id=$1", [p.id, ...values]);
   return { ok: true };
 }
 
@@ -60,14 +64,15 @@ export async function submit(token: string, code: string, form: FormData): Promi
 
   if (raw.attending === "no") {
     // Chi non parte non lascia dati personali.
-    await q("update players set status='no', data_enc=null, roommate_id=null, roommate_name=null, travel=null, lodging=null, quote=null, chosen_at=null, submitted_at=now() where id=$1", [p.id]);
+    await q("update players set status='no', data_enc=null, roommate_id=null, roommate_name=null, travel=null, lodging=null, out_route=null, back_route=null, quote=null, chosen_at=null, submitted_at=now() where id=$1", [p.id]);
     return { ok: true };
   }
   if (raw.attending !== "si") return { errors: { attending: "Dicci se ci sei" } };
 
   const s = await getSettings();
-  const { data, errors } = validate(raw, s);
   const choice = readChoice(raw, s);
+  // Chi torna più tardi ha bisogno di un documento valido fino a quel giorno.
+  const { data, errors } = validate(raw, { ...s, end: returnDate(s.end, { travel: choice.values?.[0] ?? null, back_route: choice.values?.[4] }) });
   Object.assign(errors, choice.errors);
   const team = (raw.team ?? "").trim().slice(0, 80);
   if (!team) errors.team = "Scegli la squadra";
@@ -84,7 +89,7 @@ export async function submit(token: string, code: string, form: FormData): Promi
   }
   if (!raw.privacy) errors.privacy = "Serve la presa visione per inviare";
   if (Object.keys(errors).length || !choice.values) return { errors };
-  await q("update players set status='si', data_enc=$2, team=$3, roommate_id=$4, travel=$5, lodging=$6, quote=$7, roommate_name=$8, chosen_at=now(), submitted_at=now() where id=$1",
+  await q("update players set status='si', data_enc=$2, team=$3, roommate_id=$4, travel=$5, lodging=$6, quote=$7, out_route=$8, back_route=$9, roommate_name=$10, chosen_at=now(), submitted_at=now() where id=$1",
     [p.id, encrypt(JSON.stringify(data)), team, mate, ...choice.values, mateName]);
   return { ok: true };
 }

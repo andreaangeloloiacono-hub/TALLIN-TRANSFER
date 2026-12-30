@@ -60,6 +60,8 @@ async function init(pool: Pool) {
         submitted_at timestamptz, created_at timestamptz not null default now());
       alter table players add column if not exists travel text;
       alter table players add column if not exists lodging text;
+      alter table players add column if not exists out_route text;
+      alter table players add column if not exists back_route text;
       alter table players add column if not exists quote text;
       alter table players add column if not exists chosen_at timestamptz;
       alter table players add column if not exists paid_cents int;
@@ -83,12 +85,13 @@ export type Player = {
   data: Data | null; roommate_id: string | null; submitted_at: Date | null;
   travel: Travel | null; lodging: Lodging | null; quote: string | null; chosen_at: Date | null;
   paid_cents: number | null; paid_at: Date | null; approved: boolean; roommate_name: string | null;
+  out_route: string | null; back_route: string | null;
 };
 type Row = Omit<Player, "phone" | "token" | "data"> & { phone_enc: string | null; token_enc: string; data_enc: string | null };
 const toPlayer = (r: Row): Player => ({
   id: r.id, name: r.name, team: r.team, status: r.status, roommate_id: r.roommate_id, submitted_at: r.submitted_at,
   travel: r.travel, lodging: r.lodging, quote: r.quote, chosen_at: r.chosen_at,
-  paid_cents: r.paid_cents, paid_at: r.paid_at, approved: r.approved, roommate_name: r.roommate_name,
+  paid_cents: r.paid_cents, paid_at: r.paid_at, approved: r.approved, roommate_name: r.roommate_name, out_route: r.out_route, back_route: r.back_route,
   phone: r.phone_enc ? decrypt(r.phone_enc) : "", token: decrypt(r.token_enc),
   data: r.data_enc ? JSON.parse(decrypt(r.data_enc)) : null,
 });
@@ -100,7 +103,7 @@ export const playerByToken = async (t: string) => {
 export async function getSettings(): Promise<Settings> {
   const [r] = await q<{ data: Partial<Settings> }>("select data from settings where id = 1");
   const { joinCode: _, ...saved } = (r?.data ?? {}) as Partial<Settings> & { joinCode?: string }; // il codice non va alle pagine dei giocatori
-  const s = { ...DEFAULTS, ...saved, costs: { ...DEFAULTS.costs, ...saved.costs } };
+  const s = { ...DEFAULTS, ...saved, costs: { ...DEFAULTS.costs, ...saved.costs, fares: { ...DEFAULTS.costs.fares, ...saved.costs?.fares } } };
   // Il blu della prima versione non è una scelta: vale come "colori non impostati".
   if (s.colors.brand === "#0b1f33" && s.colors.accent === "#0068b3") s.colors = COLORS;
   return { ...s, teams: s.teams.length ? s.teams : DEFAULTS.teams, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end, deadline: s.deadline || DEFAULTS.deadline };
