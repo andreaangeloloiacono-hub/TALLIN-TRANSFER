@@ -1,8 +1,9 @@
 import { isDate, nameCodes, normCode, parseCF } from "./cf.ts";
+import { COLORS, type Colors } from "./theme.ts";
 import { COSTS, type Costs } from "./trip.ts";
 
-export type Settings = { title: string; organizer: string; start: string; end: string; deadline: string; teams: string[]; costs: Costs; hostelName: string; hostelNote: string };
-export const DEFAULTS: Settings = { title: "Trasferta Tallinn", organizer: "", start: "2027-03-05", end: "2027-03-07", deadline: "2027-01-05", teams: [], costs: COSTS, hostelName: "", hostelNote: "" };
+export type Settings = { title: string; organizer: string; start: string; end: string; deadline: string; teams: string[]; costs: Costs; hostelName: string; hostelNote: string; colors: Colors };
+export const DEFAULTS: Settings = { title: "Trasferta Tallinn", organizer: "", start: "2027-03-05", end: "2027-03-07", deadline: "2027-01-05", teams: [], costs: COSTS, hostelName: "", hostelNote: "", colors: COLORS };
 
 export const DOCS: Record<string, string> = {
   cie: "Carta d'identità elettronica italiana",

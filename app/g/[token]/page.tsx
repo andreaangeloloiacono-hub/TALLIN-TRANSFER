@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { playerByToken, getSettings, q } from "@/lib/server";
+import { playerByToken, getSettings, q, siteOrigin } from "@/lib/server";
 import { DOCS, itDate, today } from "@/lib/validate";
 import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
-import { Pass } from "@/app/pass";
+import { Copy } from "@/app/admin/ui";
+import { Pass, Theme } from "@/app/pass";
 import { Program } from "@/app/trip";
 import { PlayerFlow } from "./form";
 
@@ -19,7 +20,8 @@ export default async function Page({ params }: P) {
   const p = await playerByToken(token);
   if (!p) return <main className="narrow"><h1>Link non valido</h1><p>Forse è stato sostituito o copiato a metà. Chiedi un nuovo link a chi organizza la trasferta.</p></main>;
   const s = await getSettings();
-  const mates = await q<{ id: string; name: string }>("select id, name from players where id<>$1 and status<>'no' order by lower(name)", [p.id]);
+  // Chi non è ancora approvato non vede i nomi degli altri.
+  const mates = p.approved ? await q<{ id: string; name: string }>("select id, name from players where id<>$1 and status<>'no' and approved order by lower(name)", [p.id]) : [];
   const d = p.data;
   const summary = d && {
     team: p.team,
@@ -27,7 +29,7 @@ export default async function Page({ params }: P) {
     paid: paymentLabel(payment(p, s.costs)),
     lodging: p.lodging ? (p.lodging === "ostello" && s.hostelName) || LODGING[p.lodging] : "da scegliere",
     cost: p.travel && p.lodging ? euro(total(s.costs, p.travel, p.lodging)) : "—",
-    roommate: mates.find((m) => m.id === p.roommate_id)?.name ?? "Nessuna preferenza",
+    roommate: mates.find((m) => m.id === p.roommate_id)?.name ?? p.roommate_name ?? "Nessuna preferenza",
     doc: `${DOCS[d.docType]} ${mask(d.docNumber)}`,
     expiry: itDate(d.docExpiry),
     cf: d.cf ? mask(d.cf) : "Non italiano",
@@ -36,7 +38,9 @@ export default async function Page({ params }: P) {
   };
   return (
     <main className="narrow">
+      <Theme s={s} />
       <Pass s={s} name={p.name} status={p.status} />
+      {!p.approved && <div className="card"><h2>Iscrizione ricevuta</h2><p>Questa è la tua pagina personale: salva il link per tornarci. Puoi già compilare tutto; l’organizzatore approverà il tuo nome.</p><Copy text={`${await siteOrigin()}/g/${token}`} label="Copia il mio link" /></div>}
       {s.deadline && (p.status === "attesa" || (p.status === "si" && choiceState(p, s.costs) !== "ok")) && (
         <p className={s.deadline < today() ? "note bad" : "note"}>
           {s.deadline < today() ? `Il termine era il ${itDate(s.deadline)}: rispondi subito.` : `Rispondi entro il ${itDate(s.deadline)}.`}

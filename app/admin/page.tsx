@@ -1,10 +1,10 @@
-import { headers } from "next/headers";
 import Link from "next/link";
-import { allPlayers, getSettings, isAdmin } from "@/lib/server";
+import { allPlayers, getJoinCode, getSettings, isAdmin, siteOrigin } from "@/lib/server";
 import { itDate } from "@/lib/validate";
 import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
 import { problems, rooms } from "@/lib/rooms";
-import { addPlayers, login, logout, saveSettings, settle, undoPaid, wipe } from "./actions";
+import { addPlayers, approve, closeJoin, deletePlayer, login, logout, newJoinCode, saveSettings, settle, undoPaid, wipe } from "./actions";
+import { Theme } from "@/app/pass";
 import { ActionForm, Confirm, Copy } from "./ui";
 export const dynamic = "force-dynamic";
 const ST = { attesa: "In attesa", si: "Parte", no: "Non parte" };
@@ -20,9 +20,10 @@ export default async function Admin() {
   if (!(await isAdmin())) return (
     <main className="narrow"><h1>Area organizzatore</h1><div className="card" style={{ marginTop: 16 }}><ActionForm action={login} button="Entra">
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" /></div></ActionForm></div></main>);
-  const [s, players, h] = await Promise.all([getSettings(), allPlayers(), headers()]);
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${host}`;
+  const [s, everyone, origin, code] = await Promise.all([getSettings(), allPlayers(), siteOrigin(), getJoinCode()]);
+  const players = everyone.filter((p) => p.approved), waiting = everyone.filter((p) => !p.approved);
+  const joinUrl = `${origin}/iscrizione/${code}`;
+  const invite = `Ciao a tutti! Per ${s.title} (${itDate(s.start)} – ${itDate(s.end)}) iscrivetevi da qui: guardate voli e costi, confermate se ci siete, scegliete hotel o ostello e inserite i dati entro il ${itDate(s.deadline)}. Tenete pronti codice fiscale e carta d'identità elettronica o passaporto: la carta cartacea non vale per il viaggio. Si paga in contanti. ${joinUrl}`;
   const n = (st: string) => players.filter((p) => p.status === st).length;
   const { pairs, open } = rooms(players);
   const going = players.filter((p) => p.status === "si");
@@ -39,11 +40,23 @@ export default async function Admin() {
   const teams = Map.groupBy(players.filter((p) => p.status === "si"), (p) => p.team);
   return (
     <main>
-      <div className="bar"><h1>{s.title}</h1><div className="acts"><a className="btn" href="/admin/export">Scarica elenco Excel (CSV)</a><form action={logout}><button className="ghost">Esci</button></form></div></div>
+      <Theme s={s} />
+      <div className="bar masthead"><h1>{s.title}</h1><div className="acts"><a className="btn" href="/admin/export">Scarica elenco Excel (CSV)</a><form action={logout}><button className="ghost">Esci</button></form></div></div>
       <dl className="tally"><div><dt>partono</dt><dd>{n("si")}</dd></div><div><dt>con i voli del gruppo</dt><dd>{groups[0][1].length}</dd></div><div><dt>in hotel</dt><dd>{groups[2][1].length}</dd></div><div><dt>in ostello</dt><dd>{groups[3][1].length}</dd></div><div><dt>in attesa</dt><dd>{n("attesa")}</dd></div><div><dt>non partono</dt><dd>{n("no")}</dd></div><div><dt>da controllare</dt><dd>{players.filter((p) => problems(p, s).length).length}</dd></div></dl>
 
+      <section className="card"><h2>Link unico per il gruppo</h2>
+        {code ? <><p>Giralo nel gruppo: ognuno si iscrive da solo e tu approvi i nomi.</p><p className="link">{joinUrl}</p>
+          <div className="acts"><a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(invite)}`}>Manda nel gruppo WhatsApp</a><Copy text={joinUrl} />
+            <Confirm action={closeJoin} label="Chiudi iscrizioni" ask="Chiudere le iscrizioni? Il link del gruppo smetterà di funzionare. I link personali restano validi." /></div></>
+          : <><p>Le iscrizioni dal gruppo sono chiuse.</p><form action={newJoinCode}><button>Crea link unico</button></form></>}
+      </section>
+
+      {waiting.length > 0 && <section className="card"><h2>Iscrizioni da approvare: {waiting.length}</h2><p>Finché non li approvi non entrano in conteggi, camere e file Excel.</p>
+        <dl className="rows waiting">{waiting.map((p) => <div key={p.id}><dt><Link href={`/admin/${p.id}`}>{p.name}</Link><br />{p.phone}, {ST[p.status].toLowerCase()}</dt><dd className="acts"><form action={approve.bind(null, p.id)}><button>Approva</button></form>
+          <Confirm action={deletePlayer.bind(null, p.id)} label="Rifiuta" ask={`Rifiutare ${p.name} e cancellare i suoi dati?`} /></dd></div>)}</dl></section>}
+
       <section className="card"><h2>Giocatori</h2>
-        {!players.length ? <p>Nessun giocatore. Aggiungi l’elenco qui sotto: ognuno avrà il suo link.</p> :
+        {!players.length ? <p>Nessun giocatore approvato. Gira il link unico oppure aggiungi l’elenco qui sotto.</p> :
         <div className="scroll"><table className="players"><thead><tr><th>Nome</th><th>Risposta</th><th>Squadra</th><th>Viaggio e alloggio</th><th>Pagamento in contanti</th><th>Controlli</th><th>Link personale</th></tr></thead><tbody>
           {players.map((p) => { const url = `${origin}/g/${p.token}`, pr = problems(p, s), pay = pays.get(p.id)!; return (
             <tr key={p.id}><td><Link href={`/admin/${p.id}`}>{p.name}</Link></td><td><span className={`tag ${p.status}`}>{ST[p.status]}</span></td><td>{p.team || "—"}</td><td>{p.travel && p.lodging ? <>{TRAVEL[p.travel]}, {LODGING[p.lodging].toLowerCase()}<br />{euro(total(s.costs, p.travel, p.lodging))}</> : "—"}</td>
@@ -75,6 +88,8 @@ export default async function Admin() {
           <div className="field"><label htmlFor="organizer">Società o persona responsabile dei dati</label><input id="organizer" name="organizer" defaultValue={s.organizer} /></div>
           <div className="two">{([["start", "Andata"], ["end", "Ritorno"], ["deadline", "Rispondere entro"]] as const).map(([k, l]) => <div className="field" key={k}><label htmlFor={k}>{l}</label><input id={k} name={k} type="date" defaultValue={s[k]} /></div>)}</div>
           <div className="field"><label htmlFor="teams">Squadre, una per riga</label><textarea id="teams" name="teams" rows={4} defaultValue={s.teams.join("\n")} /></div>
+          <h3>Colori della squadra</h3>
+          <div className="two"><div className="field"><label htmlFor="brand">Colore principale</label><input id="brand" name="brand" type="color" defaultValue={s.colors.brand} /></div><div className="field"><label htmlFor="accent">Secondo colore</label><input id="accent" name="accent" type="color" defaultValue={s.colors.accent} /></div></div>
           <h3>Costi a persona, in euro</h3>
           <div className="two">{([["out", "Volo Bergamo – Riga"], ["bus", "Bus Riga – Tallinn"], ["back", "Volo Tallinn – Milano"], ["hotel", "Hotel, 2 notti"], ["hostel", "Ostello, 2 notti"]] as const).map(([k, l]) => <div className="field" key={k}><label htmlFor={k}>{l}</label><input id={k} name={k} inputMode="decimal" placeholder={k === "hostel" ? "da confermare" : ""} defaultValue={money(s.costs[k])} /></div>)}
           <div className="field"><label htmlFor="hostelName">Nome dell’ostello</label><input id="hostelName" name="hostelName" defaultValue={s.hostelName} /></div></div>

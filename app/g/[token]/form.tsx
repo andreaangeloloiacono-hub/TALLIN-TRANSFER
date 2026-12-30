@@ -13,7 +13,7 @@ const OFFLINE = "Invio non riuscito. Controlla la connessione e riprova: i dati 
 
 export function PlayerFlow(p: Props) {
   const router = useRouter();
-  const [edit, setEdit] = useState<{ code: string; data?: Data; team: string; roommate: string } | null>(
+  const [edit, setEdit] = useState<{ code: string; data?: Data; team: string; roommate: string; roommateName?: string } | null>(
     p.status === "attesa" ? { code: "", team: p.team, roommate: "" } : null);
   const [err, setErr] = useState("");
   const [busy, start] = useTransition();
@@ -48,7 +48,7 @@ export function PlayerFlow(p: Props) {
       start(async () => {
         try {
           const r = await unlock(p.token, code);
-          if (r.data) setEdit({ code, data: r.data, team: r.team ?? "", roommate: r.roommate || "any" });
+          if (r.data) setEdit({ code, data: r.data, team: r.team ?? "", roommate: r.roommate || "any", roommateName: r.roommateName });
           else setErr(r.error ?? OFFLINE);
         } catch { setErr("Connessione assente: riprova."); }
       });
@@ -92,10 +92,11 @@ function Field({ name, label, error, hint, children }: { name: string; label: st
   );
 }
 
-function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props & { edit: { code: string; data?: Data; team: string; roommate: string }; onDone: () => void }) {
+function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props & { edit: { code: string; data?: Data; team: string; roommate: string; roommateName?: string }; onDone: () => void }) {
   const d = edit.data;
   const ref = useRef<HTMLFormElement>(null);
   const [going, setGoing] = useState(d ? "si" : "");
+  const [mate, setMate] = useState(edit.roommate);
   const [errors, setErrors] = useState<Errors>({});
   const [noCf, setNoCf] = useState(!!d?.noCf);
   const [birth, setBirth] = useState(d?.birthDate ?? "");
@@ -139,7 +140,8 @@ function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props &
               : <input id="team" name="team" defaultValue={edit.team} />}
           </Field>
           <Field name="roommate" label="Compagno di stanza" error={errors.roommate} hint="La coppia è confermata quando vi scegliete a vicenda.">
-            <select id="roommate" name="roommate" defaultValue={edit.roommate}><option value="">Scegli…</option><option value="any">Nessuna preferenza</option>{mates.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+            <select id="roommate" name="roommate" value={mate} onChange={(e) => setMate(e.target.value)}><option value="">Scegli…</option><option value="any">Nessuna preferenza</option>{mates.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}<option value="other">Non è in elenco: scrivo il nome</option></select>
+            {mate === "other" && <input style={{ marginTop: 8 }} name="roommateName" id="roommateName" aria-label="Nome e cognome del compagno" placeholder="Nome e cognome del compagno" defaultValue={edit.roommateName} />}
           </Field>
         </fieldset>
 

@@ -1,3 +1,4 @@
+import { themeVars } from "@/lib/theme";
 import { itDate, type Settings } from "@/lib/validate";
 const LABEL = { attesa: "Da confermare", si: "Confermato", no: "Non parte" };
 export function Pass({ s, name, status }: { s: Settings; name: string; status: keyof typeof LABEL }) {
@@ -15,4 +16,8 @@ export function Pass({ s, name, status }: { s: Settings; name: string; status: k
       </dl>
     </header>
   );
+}
+
+export function Theme({ s }: { s: Settings }) {
+  return <style>{`:root{${Object.entries(themeVars(s.colors)).map(([k, v]) => `--${k}:${v}`).join(";")}}`}</style>;
 }

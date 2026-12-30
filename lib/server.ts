@@ -56,6 +56,8 @@ async function init(pool: Pool) {
       alter table players add column if not exists chosen_at timestamptz;
       alter table players add column if not exists paid_cents int;
       alter table players add column if not exists paid_at timestamptz;
+      alter table players add column if not exists approved boolean not null default true;
+      alter table players add column if not exists roommate_name text;
       create table if not exists attempts (key text not null, at timestamptz not null default now());
       create index if not exists attempts_key on attempts (key, at);`);
     await c.query("commit");
@@ -72,13 +74,13 @@ export type Player = {
   id: string; name: string; phone: string; team: string; token: string; status: "attesa" | "si" | "no";
   data: Data | null; roommate_id: string | null; submitted_at: Date | null;
   travel: Travel | null; lodging: Lodging | null; quote: string | null; chosen_at: Date | null;
-  paid_cents: number | null; paid_at: Date | null;
+  paid_cents: number | null; paid_at: Date | null; approved: boolean; roommate_name: string | null;
 };
 type Row = Omit<Player, "phone" | "token" | "data"> & { phone_enc: string | null; token_enc: string; data_enc: string | null };
 const toPlayer = (r: Row): Player => ({
   id: r.id, name: r.name, team: r.team, status: r.status, roommate_id: r.roommate_id, submitted_at: r.submitted_at,
   travel: r.travel, lodging: r.lodging, quote: r.quote, chosen_at: r.chosen_at,
-  paid_cents: r.paid_cents, paid_at: r.paid_at,
+  paid_cents: r.paid_cents, paid_at: r.paid_at, approved: r.approved, roommate_name: r.roommate_name,
   phone: r.phone_enc ? decrypt(r.phone_enc) : "", token: decrypt(r.token_enc),
   data: r.data_enc ? JSON.parse(decrypt(r.data_enc)) : null,
 });
@@ -89,8 +91,19 @@ export const playerByToken = async (t: string) => {
 };
 export async function getSettings(): Promise<Settings> {
   const [r] = await q<{ data: Partial<Settings> }>("select data from settings where id = 1");
-  const s = { ...DEFAULTS, ...r?.data };
+  const { joinCode: _, ...saved } = (r?.data ?? {}) as Partial<Settings> & { joinCode?: string }; // il codice non va alle pagine dei giocatori
+  const s = { ...DEFAULTS, ...saved };
   return { ...s, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end, deadline: s.deadline || DEFAULTS.deadline };
+}
+
+/* ---------- link unico del gruppo ---------- */
+export async function getJoinCode(): Promise<string> {
+  const [r] = await q<{ c: string | null }>("select data->>'joinCode' c from settings where id = 1");
+  return r?.c ?? "";
+}
+export async function siteOrigin() {
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 }
 
 /* ---------- limite tentativi ---------- */
