@@ -2,10 +2,10 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { allPlayers, getSettings, isAdmin } from "@/lib/server";
 import { itDate } from "@/lib/validate";
-import { LODGING, TRAVEL, choiceState, euro, total } from "@/lib/trip";
+import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
 import { problems, rooms } from "@/lib/rooms";
-import { addPlayers, login, logout, saveSettings, wipe } from "./actions";
-import { ActionForm, Copy } from "./ui";
+import { addPlayers, login, logout, saveSettings, settle, undoPaid, wipe } from "./actions";
+import { ActionForm, Confirm, Copy } from "./ui";
 export const dynamic = "force-dynamic";
 const ST = { attesa: "In attesa", si: "Parte", no: "Non parte" };
 
@@ -32,6 +32,10 @@ export default async function Admin() {
     ["Devono ancora scegliere", going.filter((p) => !p.travel || !p.lodging)],
   ] as const;
   const money = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2).replace(".", ","));
+  const pays = new Map(players.map((p) => [p.id, payment(p, s.costs)]));
+  const cash = [...pays.values()].reduce((a, x) => a + x.paid, 0);
+  const owed = [...pays.values()].reduce((a, x) => a + Math.max(0, x.diff ?? 0), 0);
+  const refund = [...pays.values()].reduce((a, x) => a + Math.max(0, -(x.diff ?? 0)), 0);
   const teams = Map.groupBy(players.filter((p) => p.status === "si"), (p) => p.team);
   return (
     <main>
@@ -40,15 +44,19 @@ export default async function Admin() {
 
       <section className="card"><h2>Giocatori</h2>
         {!players.length ? <p>Nessun giocatore. Aggiungi l’elenco qui sotto: ognuno avrà il suo link.</p> :
-        <div className="scroll"><table className="players"><thead><tr><th>Nome</th><th>Risposta</th><th>Squadra</th><th>Viaggio e alloggio</th><th>Controlli</th><th>Link personale</th></tr></thead><tbody>
-          {players.map((p) => { const url = `${origin}/g/${p.token}`, pr = problems(p, s); return (
+        <div className="scroll"><table className="players"><thead><tr><th>Nome</th><th>Risposta</th><th>Squadra</th><th>Viaggio e alloggio</th><th>Pagamento in contanti</th><th>Controlli</th><th>Link personale</th></tr></thead><tbody>
+          {players.map((p) => { const url = `${origin}/g/${p.token}`, pr = problems(p, s), pay = pays.get(p.id)!; return (
             <tr key={p.id}><td><Link href={`/admin/${p.id}`}>{p.name}</Link></td><td><span className={`tag ${p.status}`}>{ST[p.status]}</span></td><td>{p.team || "—"}</td><td>{p.travel && p.lodging ? <>{TRAVEL[p.travel]}, {LODGING[p.lodging].toLowerCase()}<br />{euro(total(s.costs, p.travel, p.lodging))}</> : "—"}</td>
+              <td><span className={pay.diff === 0 && pay.paid ? "tag si" : pay.diff ? "tag attesa" : ""}>{paymentLabel(pay)}</span>
+                {pay.diff ? <Confirm className="ghost" action={settle.bind(null, p.id, pay.due!, pay.paid)} label={pay.diff < 0 ? "Segna restituito" : pay.paid ? "Segna saldato" : "Segna pagato"} ask={pay.diff < 0 ? `Hai restituito ${euro(-pay.diff)} a ${p.name}?` : `Hai ricevuto ${euro(pay.diff)} in contanti da ${p.name}?`} />
+                  : pay.diff === 0 && pay.paid ? <Confirm className="ghost" action={undoPaid.bind(null, p.id)} label="Annulla" ask={`Togliere il pagamento di ${p.name}?`} /> : null}</td>
               <td>{pr.length ? <span className="warn">{pr.join(", ")}</span> : p.data ? "A posto" : "—"}</td>
               <td><div className="acts"><a className="btn" target="_blank" rel="noreferrer" href={whatsapp(p.phone, `Ciao ${p.name.split(" ")[0]}! ${p.status === "si" && choiceState(p, s.costs) !== "ok" ? `Per ${s.title} guarda voli e costi, poi conferma viaggio e alloggio` : `Guarda voli e costi di ${s.title}, conferma se ci sei e inserisci i dati per il viaggio`}${s.deadline ? ` entro il ${itDate(s.deadline)}` : ""}. Il link è solo tuo, non inoltrarlo: ${url}`)}>WhatsApp</a><Copy text={url} /></div></td></tr>); })}
         </tbody></table></div>}
       </section>
 
       <div className="cols">
+        <section className="card"><h2>Cassa contanti</h2><dl className="rows"><div><dt>In cassa</dt><dd>{euro(cash)}</dd></div><div><dt>Da incassare</dt><dd>{euro(owed)}</dd></div>{refund > 0 && <div><dt>Da restituire</dt><dd>{euro(refund)}</dd></div>}</dl></section>
         <section className="card"><h2>Viaggio e alloggio</h2>{groups.map(([t, l]) => <div key={t}><p><b>{t}: {l.length}</b></p>{l.length > 0 && <p>{l.map((p) => p.name).join(", ")}</p>}</div>)}</section>
         <section className="card"><h2>Camere</h2>
           <p><b>Coppie confermate: {pairs.length}</b></p><ul>{pairs.map(([a, b]) => <li key={a.id}>{a.name} + {b.name}{a.lodging && b.lodging ? (a.lodging === b.lodging ? ` (${LODGING[a.lodging].toLowerCase()})` : <span className="warn"> hanno scelto alloggi diversi</span>) : null}</li>)}</ul>

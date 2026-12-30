@@ -2,8 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isDate } from "@/lib/cf";
-import { COSTS, parseEuro } from "@/lib/trip";
-import { checkPassword, clearAttempts, clientKey, closeSession, encrypt, newToken, openSession, q, requireAdmin, tooMany } from "@/lib/server";
+import { COSTS, parseEuro, payment } from "@/lib/trip";
+import { allPlayers, checkPassword, clearAttempts, clientKey, closeSession, encrypt, getSettings, newToken, openSession, q, requireAdmin, tooMany } from "@/lib/server";
 
 const txt = (f: FormData, k: string, n = 120) => String(f.get(k) ?? "").trim().slice(0, n);
 export type Msg = { error?: string; ok?: string };
@@ -52,6 +52,24 @@ export async function addPlayers(_: Msg, f: FormData): Promise<Msg> {
   }
   revalidatePath("/admin");
   return { ok: `Aggiunti: ${added}.` + (skipped.length ? ` Già presenti, saltati: ${skipped.join(", ")}.` : "") };
+}
+
+// Porta il versato all'importo dovuto (pagamento, saldo o rimborso), solo se è quello mostrato a schermo.
+export async function settle(id: string, due: number, paid: number) {
+  await requireAdmin();
+  const [players, s] = await Promise.all([allPlayers(), getSettings()]);
+  const p = players.find((x) => x.id === id);
+  if (p) {
+    const now = payment(p, s.costs);
+    if (now.due === due && now.paid === paid)
+      await q("update players set paid_cents=$2, paid_at=case when $2::int is null then null else now() end where id=$1 and coalesce(paid_cents,0)=$3", [id, due || null, paid]);
+  }
+  revalidatePath("/admin");
+}
+export async function undoPaid(id: string) {
+  await requireAdmin();
+  await q("update players set paid_cents=null, paid_at=null where id=$1", [id]);
+  revalidatePath("/admin");
 }
 
 export async function resetPlayer(id: string) {

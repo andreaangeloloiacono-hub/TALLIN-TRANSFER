@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { allPlayers, getSettings, requireAdmin } from "@/lib/server";
-import { LODGING, TRAVEL } from "@/lib/trip";
+import { LODGING, TRAVEL, payment, paymentLabel } from "@/lib/trip";
 import { DOCS, FIELDS, itDate, type Key } from "@/lib/validate";
 import { problems } from "@/lib/rooms";
 import { deletePlayer, resetPlayer } from "../actions";
@@ -13,13 +13,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const players = await allPlayers();
   const p = players.find((x) => x.id === id);
   if (!p) notFound();
-  const pr = problems(p, await getSettings()), d = p.data;
+  const s = await getSettings(), pr = problems(p, s), d = p.data;
   const show = (k: Key) => (k === "docType" ? DOCS[d![k]] : /^(birthDate|docIssued|docExpiry)$/.test(k) ? itDate(d![k]) : d![k]);
   return (
     <main className="narrow"><p><Link href="/admin">Torna all’elenco</Link></p><h1>{p.name}</h1>
       {pr.length > 0 && <p className="note bad" style={{ marginTop: 12 }}>Da controllare: {pr.join(", ")}</p>}
       <section className="card" style={{ marginTop: 12 }}>{!d ? <p>{p.status === "no" ? "Ha risposto che non parte." : "Non ha ancora risposto."}</p> :
-        <dl className="rows"><div><dt>Squadra</dt><dd>{p.team}</dd></div><div><dt>Viaggio</dt><dd>{p.travel ? TRAVEL[p.travel] : "Da scegliere"}</dd></div><div><dt>Alloggio</dt><dd>{p.lodging ? LODGING[p.lodging] : "Da scegliere"}</dd></div><div><dt>Compagno di stanza</dt><dd>{players.find((x) => x.id === p.roommate_id)?.name ?? "Nessuna preferenza"}</dd></div>
+        <dl className="rows"><div><dt>Squadra</dt><dd>{p.team}</dd></div><div><dt>Viaggio</dt><dd>{p.travel ? TRAVEL[p.travel] : "Da scegliere"}</dd></div><div><dt>Alloggio</dt><dd>{p.lodging ? LODGING[p.lodging] : "Da scegliere"}</dd></div><div><dt>Pagamento in contanti</dt><dd>{paymentLabel(payment(p, s.costs))}{p.paid_at && `, ${p.paid_at.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`}</dd></div><div><dt>Compagno di stanza</dt><dd>{players.find((x) => x.id === p.roommate_id)?.name ?? "Nessuna preferenza"}</dd></div>
           {(Object.keys(FIELDS) as Key[]).filter((k) => k !== "noCf" && d[k]).map((k) => <div key={k}><dt>{FIELDS[k]}</dt><dd>{show(k)}</dd></div>)}
           <div><dt>Inviato il</dt><dd>{p.submitted_at?.toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" })}</dd></div></dl>}</section>
       <div className="acts">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { playerByToken, getSettings, q } from "@/lib/server";
 import { DOCS, itDate, today } from "@/lib/validate";
-import { LODGING, TRAVEL, choiceState, euro, total } from "@/lib/trip";
+import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
 import { Pass } from "@/app/pass";
 import { Program } from "@/app/trip";
 import { PlayerFlow } from "./form";
@@ -24,6 +24,7 @@ export default async function Page({ params }: P) {
   const summary = d && {
     team: p.team,
     travel: p.travel ? TRAVEL[p.travel] : "da scegliere",
+    paid: paymentLabel(payment(p, s.costs)),
     lodging: p.lodging ? (p.lodging === "ostello" && s.hostelName) || LODGING[p.lodging] : "da scegliere",
     cost: p.travel && p.lodging ? euro(total(s.costs, p.travel, p.lodging)) : "—",
     roommate: mates.find((m) => m.id === p.roommate_id)?.name ?? "Nessuna preferenza",
@@ -36,9 +37,9 @@ export default async function Page({ params }: P) {
   return (
     <main className="narrow">
       <Pass s={s} name={p.name} status={p.status} />
-      {s.deadline && p.status === "attesa" && (
+      {s.deadline && (p.status === "attesa" || (p.status === "si" && choiceState(p, s.costs) !== "ok")) && (
         <p className={s.deadline < today() ? "note bad" : "note"}>
-          {s.deadline < today() ? `Il termine era il ${itDate(s.deadline)}: compila subito.` : `Rispondi entro il ${itDate(s.deadline)}.`}
+          {s.deadline < today() ? `Il termine era il ${itDate(s.deadline)}: rispondi subito.` : `Rispondi entro il ${itDate(s.deadline)}.`}
         </p>
       )}
       <details className="card" open={p.status === "attesa" || (p.status === "si" && choiceState(p, s.costs) !== "ok")}><summary className="h2">Programma del viaggio</summary><Program /></details>

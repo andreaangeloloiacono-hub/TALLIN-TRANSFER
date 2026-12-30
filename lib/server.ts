@@ -54,6 +54,8 @@ async function init(pool: Pool) {
       alter table players add column if not exists lodging text;
       alter table players add column if not exists quote text;
       alter table players add column if not exists chosen_at timestamptz;
+      alter table players add column if not exists paid_cents int;
+      alter table players add column if not exists paid_at timestamptz;
       create table if not exists attempts (key text not null, at timestamptz not null default now());
       create index if not exists attempts_key on attempts (key, at);`);
     await c.query("commit");
@@ -70,11 +72,13 @@ export type Player = {
   id: string; name: string; phone: string; team: string; token: string; status: "attesa" | "si" | "no";
   data: Data | null; roommate_id: string | null; submitted_at: Date | null;
   travel: Travel | null; lodging: Lodging | null; quote: string | null; chosen_at: Date | null;
+  paid_cents: number | null; paid_at: Date | null;
 };
 type Row = Omit<Player, "phone" | "token" | "data"> & { phone_enc: string | null; token_enc: string; data_enc: string | null };
 const toPlayer = (r: Row): Player => ({
   id: r.id, name: r.name, team: r.team, status: r.status, roommate_id: r.roommate_id, submitted_at: r.submitted_at,
   travel: r.travel, lodging: r.lodging, quote: r.quote, chosen_at: r.chosen_at,
+  paid_cents: r.paid_cents, paid_at: r.paid_at,
   phone: r.phone_enc ? decrypt(r.phone_enc) : "", token: decrypt(r.token_enc),
   data: r.data_enc ? JSON.parse(decrypt(r.data_enc)) : null,
 });
@@ -86,7 +90,7 @@ export const playerByToken = async (t: string) => {
 export async function getSettings(): Promise<Settings> {
   const [r] = await q<{ data: Partial<Settings> }>("select data from settings where id = 1");
   const s = { ...DEFAULTS, ...r?.data };
-  return { ...s, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end };
+  return { ...s, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end, deadline: s.deadline || DEFAULTS.deadline };
 }
 
 /* ---------- limite tentativi ---------- */

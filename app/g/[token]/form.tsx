@@ -7,7 +7,7 @@ import type { Choice } from "@/lib/trip";
 import { Choices } from "@/app/trip";
 import { choose, submit, unlock } from "../actions";
 
-type Summary = { team: string; travel: string; lodging: string; cost: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
+type Summary = { team: string; travel: string; lodging: string; cost: string; paid: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
 type Props = { token: string; settings: Settings; name: string; team: string; status: "attesa" | "si" | "no"; mates: { id: string; name: string }[]; summary: Summary | null; choice: Choice; choiceState: "manca" | "cambiata" | "ok" };
 const OFFLINE = "Invio non riuscito. Controlla la connessione e riprova: i dati scritti sono ancora qui.";
 
@@ -35,6 +35,7 @@ export function PlayerFlow(p: Props) {
         <div><dt>Viaggio</dt><dd>{s.travel}</dd></div>
         <div><dt>Alloggio</dt><dd>{s.lodging}</dd></div>
         <div><dt>Costo indicativo</dt><dd>{s.cost}</dd></div>
+        <div><dt>Pagamento in contanti</dt><dd>{s.paid}</dd></div>
         <div><dt>In camera con</dt><dd>{s.roommate}</dd></div>
         <div><dt>Documento</dt><dd>{s.doc}</dd></div>
         <div><dt>Scadenza</dt><dd>{s.expiry}</dd></div>

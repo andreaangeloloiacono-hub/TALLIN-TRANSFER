@@ -9,6 +9,6 @@ export function Copy({ text }: { text: string }) {
   const [l, set] = useState("Copia link");
   return <button type="button" className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(text); set("Copiato"); } catch { window.prompt("Copia il link:", text); } setTimeout(() => set("Copia link"), 2000); }}>{l}</button>;
 }
-export function Confirm({ action, label, ask }: { action: () => Promise<void>; label: string; ask: string }) {
-  return <form action={action} onSubmit={(e) => { if (!window.confirm(ask)) e.preventDefault(); }}><button className="danger">{label}</button></form>;
+export function Confirm({ action, label, ask, className = "danger" }: { action: () => Promise<void>; label: string; ask: string; className?: string }) {
+  return <form action={action} onSubmit={(e) => { if (!window.confirm(ask)) e.preventDefault(); }}><button className={className}>{label}</button></form>;
 }

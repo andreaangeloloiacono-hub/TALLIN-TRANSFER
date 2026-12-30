@@ -35,6 +35,19 @@ export type Choice = { travel: Travel | null; lodging: Lodging | null; quote: st
 export const choiceState = (p: Choice, c: Costs): "manca" | "cambiata" | "ok" =>
   !p.travel || !p.lodging ? "manca" : p.quote === quoteOf(c, p.travel, p.lodging) ? "ok" : "cambiata";
 
+// Pagamento in contanti, segnato solo dall'organizzatore. `due` null = importo non ancora definito.
+export function payment(p: Choice & { status: string; paid_cents: number | null }, c: Costs) {
+  const due = p.status === "no" ? 0 : p.status === "si" && choiceState(p, c) === "ok" ? total(c, p.travel!, p.lodging!) : null;
+  const paid = p.paid_cents ?? 0;
+  return { due, paid, diff: due === null ? null : due - paid };
+}
+export function paymentLabel(x: ReturnType<typeof payment>): string {
+  if (x.diff === null) return x.paid ? `Versati ${euro(x.paid)}, importo da definire` : "—";
+  if (x.diff > 0) return x.paid ? `Versati ${euro(x.paid)}, mancano ${euro(x.diff)}` : `Da pagare ${euro(x.diff)}`;
+  if (x.diff < 0) return `Da restituire ${euro(-x.diff)}`;
+  return x.paid ? `Pagato ${euro(x.paid)}` : "—";
+}
+
 export function parseEuro(s: string): number | null {
   const t = s.replace(/[€\s]/g, "").replace(",", ".");
   return /^\d{1,5}(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : null;

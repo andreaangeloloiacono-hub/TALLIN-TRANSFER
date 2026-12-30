@@ -41,6 +41,7 @@ export function Choices({ s, initial, errors }: { s: Settings; initial?: Partial
         <Row k={l === "hotel" ? "Hotel, 2 notti con colazione" : "Ostello, 2 notti"} v={euro(bed(c, l))} />
         <div className="total"><dt>Totale</dt><dd>{total(c, t, l) === null ? (t === "gruppo" ? `${euro(transport(c))} + ostello` : "da confermare") : euro(total(c, t, l))}</dd></div>
       </dl>
+      <p className="note">Si paga in contanti all’organizzatore, che segnerà il pagamento.</p>
       <p className="lead">Esclusi bagagli extra, quota torneo, altri pasti e trasferimenti locali.{t === "autonomo" && " Esclusi anche i tuoi biglietti."}</p>
     </section>}
   </>);
