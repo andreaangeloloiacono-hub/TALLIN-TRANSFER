@@ -12,6 +12,11 @@ function env(name: string, min = 1) {
   if (v.length < min) throw new Error(`Variabile ${name} mancante o troppo corta (minimo ${min} caratteri)`);
   return v;
 }
+// Problemi di configurazione, senza mai mostrare i valori.
+export const configProblems = () => ([["ADMIN_PASSWORD", 12], ["APP_SECRET", 32]] as const).flatMap(([n, min]) => {
+  const l = (process.env[n] ?? "").length;
+  return l === 0 ? [`${n} manca`] : l < min ? [`${n} è troppo corta: servono almeno ${min} caratteri`] : [];
+});
 const key = (purpose: string) => createHmac("sha256", env("APP_SECRET", 32)).update(purpose).digest();
 
 /* ---------- cifratura ---------- */
