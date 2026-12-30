@@ -12,3 +12,9 @@ export function Copy({ text, label = "Copia link" }: { text: string; label?: str
 export function Confirm({ action, label, ask, className = "danger" }: { action: () => Promise<void>; label: string; ask: string; className?: string }) {
   return <form action={action} onSubmit={(e) => { if (!window.confirm(ask)) e.preventDefault(); }}><button className={className}>{label}</button></form>;
 }
+// La chiave nasce nel browser e non viene inviata al sito: va solo copiata in Vercel.
+export function SecretMaker() {
+  const [v, set] = useState("");
+  return <>{!v ? <button type="button" onClick={() => set([...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""))}>Genera APP_SECRET</button>
+    : <><p className="link" id="secret">{v}</p><p>Copiala, incollala in Vercel come valore di APP_SECRET e conservala in un posto sicuro. Non mandarla a nessuno.</p><Copy text={v} label="Copia chiave" /></>}</>;
+}

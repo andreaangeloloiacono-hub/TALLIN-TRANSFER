@@ -5,7 +5,7 @@ import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from
 import { problems, rooms } from "@/lib/rooms";
 import { addPlayers, approve, closeJoin, deletePlayer, login, logout, newJoinCode, saveSettings, settle, undoPaid, wipe } from "./actions";
 import { Logo, Theme } from "@/app/pass";
-import { ActionForm, Confirm, Copy } from "./ui";
+import { ActionForm, Confirm, Copy, SecretMaker } from "./ui";
 export const dynamic = "force-dynamic";
 const ST = { attesa: "In attesa", si: "Parte", no: "Non parte" };
 
@@ -19,7 +19,7 @@ function whatsapp(phone: string, text: string) {
 export default async function Admin() {
   const bad = configProblems();
   if (bad.length) return (
-    <main className="narrow"><h1>Configurazione da completare</h1><div className="card" style={{ marginTop: 16 }}><ul>{bad.map((b) => <li key={b}>{b}</li>)}</ul><p>Correggi in Vercel, Settings, Environment Variables, per l’ambiente Production. Poi ripubblica.</p></div></main>);
+    <main className="narrow"><h1>Configurazione da completare</h1><div className="card" style={{ marginTop: 16 }}><ul>{bad.map((b) => <li key={b}>{b}</li>)}</ul><p>Correggi in Vercel, Settings, Environment Variables, per l’ambiente Production. Poi ripubblica.</p>{bad.some((b) => b.startsWith("APP_SECRET")) && <SecretMaker />}</div></main>);
   if (!(await isAdmin())) return (
     <main className="narrow"><h1>Area organizzatore</h1><div className="card" style={{ marginTop: 16 }}><ActionForm action={login} button="Entra">
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" /></div></ActionForm></div></main>);
