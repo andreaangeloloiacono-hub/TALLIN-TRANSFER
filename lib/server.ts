@@ -15,7 +15,7 @@ function env(name: string, min = 1) {
 // Problemi di configurazione, senza mai mostrare i valori.
 export const configProblems = () => ([["ADMIN_PASSWORD", 12], ["APP_SECRET", 32]] as const).flatMap(([n, min]) => {
   const l = (process.env[n] ?? "").length;
-  return l === 0 ? [`${n} manca`] : l < min ? [`${n} è troppo corta: servono almeno ${min} caratteri`] : [];
+  return l === 0 ? [`${n} manca`] : l < min ? [`${n} è troppo corta: ha ${l} caratteri, ne servono almeno ${min}`] : [];
 });
 const key = (purpose: string) => createHmac("sha256", env("APP_SECRET", 32)).update(purpose).digest();
 
