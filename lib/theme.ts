@@ -1,6 +1,6 @@
 // Colori della squadra scelti dal pannello; i testi si adattano per restare leggibili.
 export type Colors = { brand: string; accent: string };
-export const COLORS: Colors = { brand: "#0b1f33", accent: "#0068b3" };
+export const COLORS: Colors = { brand: "#111111", accent: "#d71920" }; // Fury: nero, rosso e bianco
 export const isHex = (s: unknown): s is string => typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s);
 const lum = (h: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

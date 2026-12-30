@@ -3,7 +3,10 @@ import { COLORS, type Colors } from "./theme.ts";
 import { COSTS, type Costs } from "./trip.ts";
 
 export type Settings = { title: string; organizer: string; start: string; end: string; deadline: string; teams: string[]; costs: Costs; hostelName: string; hostelNote: string; colors: Colors };
-export const DEFAULTS: Settings = { title: "Trasferta Tallinn", organizer: "", start: "2027-03-05", end: "2027-03-07", deadline: "2027-01-05", teams: [], costs: COSTS, hostelName: "", hostelNote: "", colors: COLORS };
+export const DEFAULTS: Settings = { title: "Trasferta Tallinn", organizer: "", start: "2027-03-05", end: "2027-03-07", deadline: "2027-01-05", teams: ["Fury Milano", "Fury Bergamo", "Colpo Alto", "Hammers"], costs: COSTS, hostelName: "", hostelNote: "", colors: COLORS };
+
+// Riconosce la squadra anche se scritta con maiuscole diverse.
+export const matchTeam = (t: string, teams: string[]) => teams.find((x) => x.toLowerCase() === t.trim().replace(/\s+/g, " ").toLowerCase());
 
 export const DOCS: Record<string, string> = {
   cie: "Carta d'identità elettronica italiana",

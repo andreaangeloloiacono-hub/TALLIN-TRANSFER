@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Pool } from "pg";
 import type { Lodging, Travel } from "./trip";
+import { COLORS } from "./theme";
 import { DEFAULTS, type Data, type Settings } from "./validate";
 
 function env(name: string, min = 1) {
@@ -92,8 +93,10 @@ export const playerByToken = async (t: string) => {
 export async function getSettings(): Promise<Settings> {
   const [r] = await q<{ data: Partial<Settings> }>("select data from settings where id = 1");
   const { joinCode: _, ...saved } = (r?.data ?? {}) as Partial<Settings> & { joinCode?: string }; // il codice non va alle pagine dei giocatori
-  const s = { ...DEFAULTS, ...saved };
-  return { ...s, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end, deadline: s.deadline || DEFAULTS.deadline };
+  const s = { ...DEFAULTS, ...saved, costs: { ...DEFAULTS.costs, ...saved.costs } };
+  // Il blu della prima versione non è una scelta: vale come "colori non impostati".
+  if (s.colors.brand === "#0b1f33" && s.colors.accent === "#0068b3") s.colors = COLORS;
+  return { ...s, teams: s.teams.length ? s.teams : DEFAULTS.teams, start: s.start || DEFAULTS.start, end: s.end || DEFAULTS.end, deadline: s.deadline || DEFAULTS.deadline };
 }
 
 /* ---------- link unico del gruppo ---------- */

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isDate } from "@/lib/cf";
+import { matchTeam } from "@/lib/validate";
 import { COLORS, isHex } from "@/lib/theme";
 import { COSTS, parseEuro, payment } from "@/lib/trip";
 import { allPlayers, checkPassword, clearAttempts, clientKey, closeSession, encrypt, getSettings, newToken, openSession, q, requireAdmin, tooMany } from "@/lib/server";
@@ -24,7 +25,7 @@ export async function saveSettings(_: Msg, f: FormData): Promise<Msg> {
   await requireAdmin();
   const date = (k: string) => (isDate(txt(f, k)) ? txt(f, k) : "");
   const costs = { ...COSTS };
-  for (const k of ["out", "bus", "back", "hotel", "hostel"] as const) {
+  for (const k of ["out", "bus", "back", "hotel", "hostel", "insurance"] as const) {
     const v = txt(f, k), n = parseEuro(v);
     if (n !== null) costs[k] = n;
     else if (k === "hostel" && !v) costs.hostel = null;
@@ -44,13 +45,14 @@ export async function addPlayers(_: Msg, f: FormData): Promise<Msg> {
   const lines = txt(f, "list", 30000).split("\n").map((l) => l.split(/[;\t]/).map((x) => x.trim())).filter((l) => l[0]);
   if (!lines.length) return { error: "Scrivi almeno un nome" };
   const have = new Set((await q<{ n: string }>("select lower(name) n from players")).map((r) => r.n));
+  const { teams } = await getSettings();
   let added = 0; const skipped: string[] = [];
   for (const [name, phone = "", team = ""] of lines) {
     if (have.has(name.toLowerCase())) { skipped.push(name); continue; }
     have.add(name.toLowerCase());
     const t = newToken();
     await q("insert into players (name,phone_enc,team,token_hash,token_enc) values ($1,$2,$3,$4,$5)",
-      [name.slice(0, 120), phone ? encrypt(phone.slice(0, 30)) : null, team.slice(0, 80), t.token_hash, t.token_enc]);
+      [name.slice(0, 120), phone ? encrypt(phone.slice(0, 30)) : null, (matchTeam(team, teams) ?? team).slice(0, 80), t.token_hash, t.token_enc]);
     added++;
   }
   revalidatePath("/admin");

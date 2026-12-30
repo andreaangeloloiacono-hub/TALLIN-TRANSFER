@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }, icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
   appleWebApp: { capable: true, title: "Tallinn", statusBarStyle: "default" }, formatDetection: { telephone: false },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b1f33" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#111111" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="it"><body>{children}</body></html>;
 }

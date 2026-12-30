@@ -5,6 +5,7 @@ export function Pass({ s, name, status }: { s: Settings; name: string; status: k
   return (
     <header className="pass">
       <div className="pass-top">
+        <Logo />
         <p>{s.title}</p>
         <h1>{name}</h1>
         <span className={`stamp ${status}`}>{LABEL[status]}</span>
@@ -18,6 +19,7 @@ export function Pass({ s, name, status }: { s: Settings; name: string; status: k
   );
 }
 
+export const Logo = () => <span className="logo" role="img" aria-label="Fury Soccer Club" />;
 export function Theme({ s }: { s: Settings }) {
   return <style>{`:root{${Object.entries(themeVars(s.colors)).map(([k, v]) => `--${k}:${v}`).join(";")}}`}</style>;
 }

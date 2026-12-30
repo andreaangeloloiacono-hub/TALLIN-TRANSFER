@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { parseCF } from "@/lib/cf";
 import { DOCS, isMinor, today, type Data, type Errors, type Settings } from "@/lib/validate";
 import type { Choice } from "@/lib/trip";
-import { Choices } from "@/app/trip";
+import { Choices, TeamPick } from "@/app/trip";
 import { choose, submit, unlock } from "../actions";
 
 type Summary = { team: string; travel: string; lodging: string; cost: string; paid: string; roommate: string; doc: string; expiry: string; cf: string; codeLabel: string; expiring: boolean };
@@ -96,6 +96,7 @@ function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props &
   const d = edit.data;
   const ref = useRef<HTMLFormElement>(null);
   const [going, setGoing] = useState(d ? "si" : "");
+  const [team, setTeam] = useState(edit.team);
   const [mate, setMate] = useState(edit.roommate);
   const [errors, setErrors] = useState<Errors>({});
   const [noCf, setNoCf] = useState(!!d?.noCf);
@@ -132,13 +133,14 @@ function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props &
         </div>
       </fieldset>
 
-      {going === "si" && <>
+      {going === "si" && <fieldset className={errors.team && !team ? "card field err" : "card"}><legend>Per quale squadra giochi?</legend>
+        <TeamPick teams={[...new Set([...s.teams, ...(edit.team ? [edit.team] : [])])]} value={team} onChange={setTeam} error={errors.team} />
+        {!team && <p className="lead" style={{ marginTop: 10 }}>Scegli la squadra per continuare.</p>}
+      </fieldset>}
+
+      {going === "si" && team && <>
         <Choices s={s} initial={choice} errors={errors} />
-        <fieldset className="card"><legend>Squadra e camera</legend>
-          <Field name="team" label="Squadra per cui giochi" error={errors.team}>
-            {s.teams.length ? <select id="team" name="team" defaultValue={edit.team}><option value="">Scegli…</option>{[...new Set([...s.teams, ...(edit.team ? [edit.team] : [])])].map((t) => <option key={t}>{t}</option>)}</select>
-              : <input id="team" name="team" defaultValue={edit.team} />}
-          </Field>
+        <fieldset className="card"><legend>Camera</legend>
           <Field name="roommate" label="Compagno di stanza" error={errors.roommate} hint="La coppia è confermata quando vi scegliete a vicenda.">
             <select id="roommate" name="roommate" value={mate} onChange={(e) => setMate(e.target.value)}><option value="">Scegli…</option><option value="any">Nessuna preferenza</option>{mates.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}<option value="other">Non è in elenco: scrivo il nome</option></select>
             {mate === "other" && <input style={{ marginTop: 8 }} name="roommateName" id="roommateName" aria-label="Nome e cognome del compagno" placeholder="Nome e cognome del compagno" defaultValue={edit.roommateName} />}
@@ -200,7 +202,7 @@ function Form({ choice, token, settings: s, name, mates, edit, onDone }: Props &
       {going === "no" && d && <p className="note bad">I dati che hai già inviato verranno cancellati.</p>}
       {errors.form && <p className="msg" role="alert">{errors.form}</p>}
       {count > 0 && <p className="msg" role="alert">{count === 1 ? "C’è un campo da correggere." : `Ci sono ${count} campi da correggere.`}</p>}
-      {going && <button className="big" disabled={busy}>{busy ? "Invio…" : going === "si" ? "Conferma e invia" : "Invia risposta"}</button>}
+      {(going === "no" || (going === "si" && team)) && <button className="big" disabled={busy}>{busy ? "Invio…" : going === "si" ? "Conferma e invia" : "Invia risposta"}</button>}
     </form>
   );
 }

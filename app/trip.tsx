@@ -11,6 +11,12 @@ export function Program() {
     <p className="lead">Orari locali. Prenotazioni non ancora confermate: orari, prezzi e disponibilità possono cambiare.</p></div>;
 }
 
+export function TeamPick({ teams, value, onChange, error }: { teams: string[]; value?: string; onChange?: (t: string) => void; error?: string }) {
+  return <><div className="options teams">{teams.map((t) => (
+    <label className="option" key={t}><input type="radio" name="team" value={t} required {...(onChange ? { checked: value === t, onChange: () => onChange(t) } : {})} /><b>{t}</b></label>))}</div>
+    {error && !value && <p className="msg" role="alert">{error}</p>}</>;
+}
+
 const Row = ({ k, v }: { k: string; v: string }) => <div><dt>{k}</dt><dd>{v}</dd></div>;
 
 export function Choices({ s, initial, errors }: { s: Settings; initial?: Partial<Choice>; errors: Errors }) {
@@ -39,7 +45,8 @@ export function Choices({ s, initial, errors }: { s: Settings; initial?: Partial
       <dl className="rows">
         {t === "gruppo" && <><Row k="Volo Bergamo – Riga" v={euro(c.out)} /><Row k="Bus Riga – Tallinn" v={euro(c.bus)} /><Row k="Volo Tallinn – Milano, via Vilnius" v={euro(c.back)} /></>}
         <Row k={l === "hotel" ? "Hotel, 2 notti con colazione" : "Ostello, 2 notti"} v={euro(bed(c, l))} />
-        <div className="total"><dt>Totale</dt><dd>{total(c, t, l) === null ? (t === "gruppo" ? `${euro(transport(c))} + ostello` : "da confermare") : euro(total(c, t, l))}</dd></div>
+        <Row k="Assicurazione personale, viaggio e calcio" v={euro(c.insurance)} />
+        <div className="total"><dt>Totale</dt><dd>{total(c, t, l) === null ? `${euro(c.insurance + (t === "gruppo" ? transport(c) : 0))} + ostello` : euro(total(c, t, l))}</dd></div>
       </dl>
       <p className="note">Si paga in contanti all’organizzatore, che segnerà il pagamento.</p>
       <p className="lead">Esclusi bagagli extra, quota torneo, altri pasti e trasferimenti locali.{t === "autonomo" && " Esclusi anche i tuoi biglietti."}</p>

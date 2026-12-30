@@ -4,7 +4,7 @@ import { itDate } from "@/lib/validate";
 import { LODGING, TRAVEL, choiceState, euro, payment, paymentLabel, total } from "@/lib/trip";
 import { problems, rooms } from "@/lib/rooms";
 import { addPlayers, approve, closeJoin, deletePlayer, login, logout, newJoinCode, saveSettings, settle, undoPaid, wipe } from "./actions";
-import { Theme } from "@/app/pass";
+import { Logo, Theme } from "@/app/pass";
 import { ActionForm, Confirm, Copy } from "./ui";
 export const dynamic = "force-dynamic";
 const ST = { attesa: "In attesa", si: "Parte", no: "Non parte" };
@@ -37,11 +37,14 @@ export default async function Admin() {
   const cash = [...pays.values()].reduce((a, x) => a + x.paid, 0);
   const owed = [...pays.values()].reduce((a, x) => a + Math.max(0, x.diff ?? 0), 0);
   const refund = [...pays.values()].reduce((a, x) => a + Math.max(0, -(x.diff ?? 0)), 0);
-  const teams = Map.groupBy(players.filter((p) => p.status === "si"), (p) => p.team);
+  const teams = [...new Set([...s.teams, ...players.map((p) => p.team || "Senza squadra")])].map((t) => {
+    const l = players.filter((p) => (p.team || "Senza squadra") === t);
+    return { t, going: l.filter((p) => p.status === "si"), wait: l.filter((p) => p.status === "attesa") };
+  });
   return (
     <main>
       <Theme s={s} />
-      <div className="bar masthead"><h1>{s.title}</h1><div className="acts"><a className="btn" href="/admin/export">Scarica elenco Excel (CSV)</a><form action={logout}><button className="ghost">Esci</button></form></div></div>
+      <div className="bar masthead"><Logo /><h1>{s.title}</h1><div className="acts"><a className="btn" href="/admin/export">Scarica elenco Excel (CSV)</a><form action={logout}><button className="ghost">Esci</button></form></div></div>
       <dl className="tally"><div><dt>partono</dt><dd>{n("si")}</dd></div><div><dt>con i voli del gruppo</dt><dd>{groups[0][1].length}</dd></div><div><dt>in hotel</dt><dd>{groups[2][1].length}</dd></div><div><dt>in ostello</dt><dd>{groups[3][1].length}</dd></div><div><dt>in attesa</dt><dd>{n("attesa")}</dd></div><div><dt>non partono</dt><dd>{n("no")}</dd></div><div><dt>da controllare</dt><dd>{players.filter((p) => problems(p, s).length).length}</dd></div></dl>
 
       <section className="card"><h2>Link unico per il gruppo</h2>
@@ -52,7 +55,7 @@ export default async function Admin() {
       </section>
 
       {waiting.length > 0 && <section className="card"><h2>Iscrizioni da approvare: {waiting.length}</h2><p>Finché non li approvi non entrano in conteggi, camere e file Excel.</p>
-        <dl className="rows waiting">{waiting.map((p) => <div key={p.id}><dt><Link href={`/admin/${p.id}`}>{p.name}</Link><br />{p.phone}, {ST[p.status].toLowerCase()}</dt><dd className="acts"><form action={approve.bind(null, p.id)}><button>Approva</button></form>
+        <dl className="rows waiting">{waiting.map((p) => <div key={p.id}><dt><Link href={`/admin/${p.id}`}>{p.name}</Link><br />{p.team}, {p.phone}, {ST[p.status].toLowerCase()}</dt><dd className="acts"><form action={approve.bind(null, p.id)}><button>Approva</button></form>
           <Confirm action={deletePlayer.bind(null, p.id)} label="Rifiuta" ask={`Rifiutare ${p.name} e cancellare i suoi dati?`} /></dd></div>)}</dl></section>}
 
       <section className="card"><h2>Giocatori</h2>
@@ -75,14 +78,14 @@ export default async function Admin() {
           <p><b>Coppie confermate: {pairs.length}</b></p><ul>{pairs.map(([a, b]) => <li key={a.id}>{a.name} + {b.name}{a.lodging && b.lodging ? (a.lodging === b.lodging ? ` (${LODGING[a.lodging].toLowerCase()})` : <span className="warn"> hanno scelto alloggi diversi</span>) : null}</li>)}</ul>
           {open.length > 0 && <><p><b>Da sistemare: {open.length}</b></p><ul>{open.map(({ p, why }) => <li key={p.id}>{p.name}: {why}</li>)}</ul></>}
         </section>
-        <section className="card"><h2>Squadre</h2>{!teams.size && <p>Ancora nessuna conferma.</p>}
-          {[...teams].map(([t, l]) => <div key={t}><p><b>{t} ({l.length})</b></p><ul>{l.map((p) => <li key={p.id}>{p.name}</li>)}</ul></div>)}
+        <section className="card"><h2>Squadre</h2>
+          {teams.map(({ t, going, wait }) => <div key={t}><p><b>{t}: {going.length === 1 ? "1 parte" : `${going.length} partono`}{wait.length > 0 && `, ${wait.length} in attesa`}</b></p>{going.length > 0 && <p>{going.map((p) => p.name).join(", ")}</p>}</div>)}
         </section>
       </div>
 
       <div className="cols">
         <section className="card"><h2>Aggiungi giocatori</h2><ActionForm action={addPlayers} button="Aggiungi e crea i link">
-          <div className="field"><label htmlFor="list">Uno per riga: Nome Cognome; telefono; squadra</label><textarea id="list" name="list" rows={6} placeholder={"Mario Rossi; 333 1234567; Over 35\nLuca Bianchi"} /><small>Telefono e squadra sono facoltativi. Puoi incollare le colonne da Excel.</small></div></ActionForm></section>
+          <div className="field"><label htmlFor="list">Uno per riga: Nome Cognome; telefono; squadra</label><textarea id="list" name="list" rows={6} placeholder={"Mario Rossi; 333 1234567; Fury Milano\nLuca Bianchi"} /><small>Telefono e squadra sono facoltativi. Puoi incollare le colonne da Excel.</small></div></ActionForm></section>
         <section className="card"><h2>Impostazioni</h2><ActionForm key={JSON.stringify(s)} action={saveSettings} button="Salva">
           <div className="field"><label htmlFor="title">Titolo</label><input id="title" name="title" defaultValue={s.title} /></div>
           <div className="field"><label htmlFor="organizer">Società o persona responsabile dei dati</label><input id="organizer" name="organizer" defaultValue={s.organizer} /></div>
@@ -91,7 +94,7 @@ export default async function Admin() {
           <h3>Colori della squadra</h3>
           <div className="two"><div className="field"><label htmlFor="brand">Colore principale</label><input id="brand" name="brand" type="color" defaultValue={s.colors.brand} /></div><div className="field"><label htmlFor="accent">Secondo colore</label><input id="accent" name="accent" type="color" defaultValue={s.colors.accent} /></div></div>
           <h3>Costi a persona, in euro</h3>
-          <div className="two">{([["out", "Volo Bergamo – Riga"], ["bus", "Bus Riga – Tallinn"], ["back", "Volo Tallinn – Milano"], ["hotel", "Hotel, 2 notti"], ["hostel", "Ostello, 2 notti"]] as const).map(([k, l]) => <div className="field" key={k}><label htmlFor={k}>{l}</label><input id={k} name={k} inputMode="decimal" placeholder={k === "hostel" ? "da confermare" : ""} defaultValue={money(s.costs[k])} /></div>)}
+          <div className="two">{([["out", "Volo Bergamo – Riga"], ["bus", "Bus Riga – Tallinn"], ["back", "Volo Tallinn – Milano"], ["hotel", "Hotel, 2 notti"], ["hostel", "Ostello, 2 notti"], ["insurance", "Assicurazione viaggio e calcio"]] as const).map(([k, l]) => <div className="field" key={k}><label htmlFor={k}>{l}</label><input id={k} name={k} inputMode="decimal" placeholder={k === "hostel" ? "da confermare" : ""} defaultValue={money(s.costs[k])} /></div>)}
           <div className="field"><label htmlFor="hostelName">Nome dell’ostello</label><input id="hostelName" name="hostelName" defaultValue={s.hostelName} /></div></div>
           <div className="field"><label htmlFor="hostelNote">Descrizione dell’ostello</label><input id="hostelNote" name="hostelNote" placeholder="Es. camerata da 6, colazione esclusa" defaultValue={s.hostelNote} /><small>Se cambi un costo, chi l’aveva già approvato dovrà riconfermare.</small></div></ActionForm></section>
       </div>
