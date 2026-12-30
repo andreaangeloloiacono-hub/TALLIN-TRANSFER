@@ -12,12 +12,14 @@ function env(name: string, min = 1) {
   if (v.length < min) throw new Error(`Variabile ${name} mancante o troppo corta (minimo ${min} caratteri)`);
   return v;
 }
+// CHIAVE_DATI, se presente, ha la precedenza su APP_SECRET. Non va cambiata dopo le prime iscrizioni.
+const secretName = () => (process.env.CHIAVE_DATI ? "CHIAVE_DATI" : "APP_SECRET");
 // Problemi di configurazione, senza mai mostrare i valori.
-export const configProblems = () => ([["ADMIN_PASSWORD", 12], ["APP_SECRET", 32]] as const).flatMap(([n, min]) => {
+export const configProblems = () => ([["ADMIN_PASSWORD", 12], [secretName(), 32]] as const).flatMap(([n, min]) => {
   const l = (process.env[n] ?? "").length;
   return l === 0 ? [`${n} manca`] : l < min ? [`${n} è troppo corta: ha ${l} caratteri, ne servono almeno ${min}`] : [];
 });
-const key = (purpose: string) => createHmac("sha256", env("APP_SECRET", 32)).update(purpose).digest();
+const key = (purpose: string) => createHmac("sha256", env(secretName(), 32)).update(purpose).digest();
 
 /* ---------- cifratura ---------- */
 export function encrypt(text: string) {

@@ -19,7 +19,7 @@ function whatsapp(phone: string, text: string) {
 export default async function Admin() {
   const bad = configProblems();
   if (bad.length) return (
-    <main className="narrow"><h1>Configurazione da completare</h1><div className="card" style={{ marginTop: 16 }}><ul>{bad.map((b) => <li key={b}>{b}</li>)}</ul><p>Correggi in Vercel, Settings, Environment Variables, per l’ambiente Production. Poi ripubblica.</p>{bad.some((b) => b.startsWith("APP_SECRET")) && <SecretMaker />}</div></main>);
+    <main className="narrow"><h1>Configurazione da completare</h1><div className="card" style={{ marginTop: 16 }}><ul>{bad.map((b) => <li key={b}>{b}</li>)}</ul><p>Correggi in Vercel, Settings, Environment Variables, per l’ambiente Production. Poi ripubblica.</p>{bad.some((b) => !b.startsWith("ADMIN_PASSWORD")) && <SecretMaker />}</div></main>);
   if (!(await isAdmin())) return (
     <main className="narrow"><h1>Area organizzatore</h1><div className="card" style={{ marginTop: 16 }}><ActionForm action={login} button="Entra">
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" required autoComplete="current-password" /></div></ActionForm></div></main>);

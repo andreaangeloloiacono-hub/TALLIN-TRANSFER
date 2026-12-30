@@ -15,6 +15,6 @@ export function Confirm({ action, label, ask, className = "danger" }: { action: 
 // La chiave nasce nel browser e non viene inviata al sito: va solo copiata in Vercel.
 export function SecretMaker() {
   const [v, set] = useState("");
-  return <>{!v ? <button type="button" onClick={() => set([...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""))}>Genera APP_SECRET</button>
-    : <><p className="link" id="secret">{v}</p><p>Copiala, incollala in Vercel come valore di APP_SECRET e conservala in un posto sicuro. Non mandarla a nessuno.</p><Copy text={v} label="Copia chiave" /></>}</>;
+  return <>{!v ? <button type="button" onClick={() => set("CHIAVE_DATI=" + [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""))}>Genera CHIAVE_DATI</button>
+    : <><p className="link" id="secret">{v}</p><p>In Vercel premi Add Environment Variable e incolla tutta la riga nel campo Key: nome e valore si compilano da soli. Conservala in un posto sicuro e non mandarla a nessuno.</p><Copy text={v} label="Copia riga" /></>}</>;
 }

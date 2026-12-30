@@ -6,7 +6,7 @@ Web app per raccogliere presenze, squadra, compagno di stanza e dati di viaggio.
 1. Non caricare mai qui password, file `.env` o elenchi di giocatori: vanno solo su Vercel e nel pannello.
 2. Su vercel.com importa questo repository.
 3. Nel progetto, da Storage, crea un database Postgres (Neon), scegliendo una regione europea: `DATABASE_URL` viene impostata da sola. Scegli una regione europea anche per le funzioni.
-4. Aggiungi le variabili `ADMIN_PASSWORD` (almeno 12 caratteri) e `APP_SECRET` (almeno 32 caratteri casuali, `openssl rand -hex 32`), poi ripubblica. Conserva `APP_SECRET`: senza, i dati salvati non si leggono più.
+4. Aggiungi le variabili `ADMIN_PASSWORD` (almeno 12 caratteri) e `CHIAVE_DATI` (o `APP_SECRET`; almeno 32 caratteri casuali, `openssl rand -hex 32`, oppure il pulsante in `/admin`), poi ripubblica. Conserva la chiave: senza, i dati salvati non si leggono più.
 5. Apri `/admin`: compila le impostazioni, incolla l'elenco dei giocatori e manda i link da WhatsApp.
 
 Il programma del viaggio si modifica in `lib/trip.ts`; costi e ostello dal pannello.
